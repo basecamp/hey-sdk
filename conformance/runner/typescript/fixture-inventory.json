@@ -697,6 +697,22 @@
     {
       "name": "noRetry sends a keyed create once on an honoured origin",
       "operation": "CreateHabit"
+    },
+    {
+      "name": "A first attempt whose signing fails is left as it was",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A later attempt whose signing fails after a lost answer carries the key and is not retryable",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A refused minted key's keyless resend whose signing fails is not retryable and carries no key",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A refused minted key's keyless resend that times out is not retryable and carries no key",
+      "operation": "CreateHabit"
     }
   ],
   "idempotency.json": [

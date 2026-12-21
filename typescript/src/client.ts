@@ -179,6 +179,40 @@ function waitForCredentials<T>(
     );
   });
 }
+/** What a keyed create has sent: whether a request went out, and the key the latest carried. */
+interface Sent {
+  wentOut: boolean;
+  key: string | undefined;
+}
+/**
+ * The error a keyed create's call ends with, from its record. Nothing went out: the error as
+ * it is. Once something has: first the client's own timeout becomes the lost answer it is, a
+ * network error (the caller's cancellation passes as it is), then a HeyError carries the key
+ * the latest request carried, or none once the server refused it, and a network error is not
+ * retryable.
+ */
+function decided(
+  error: unknown,
+  sent: Sent,
+  signal: AbortSignal,
+  callerSignal: AbortSignal | undefined,
+): unknown {
+  if (!sent.wentOut) return error;
+  let normalised = error;
+  if (!(error instanceof HeyError) && signal.aborted && !callerSignal?.aborted)
+    normalised = new HeyError(
+      "network",
+      "The request timed out",
+      0,
+      false,
+      "",
+      sent.key === undefined
+        ? "The create may or may not have happened: check before sending it again"
+        : "The create may or may not have happened: check, or resend it under the same Idempotency-Key to a server that honours keys",
+      { cause: error },
+    );
+  return normalised instanceof HeyError ? withIdempotencyKey(normalised, sent.key) : normalised;
+}
 /** A body's JSON, or undefined when it is none. */
 function parseQuietly(text: string): unknown {
   if (!text) return undefined;
@@ -550,40 +584,16 @@ class HttpTransport implements Transport {
     // retry and refresh loops, so every attempt carries the same one.
     const keyed = meta.method === "POST" && !meta.safe && !meta.unsigned;
     const key = keyed ? (options.idempotencyKey ?? mintIdempotencyKey()) : undefined;
-    // The key the call's latest request carried, once one went out: what its errors name.
-    // Whether one went out at all: the resend without a refused key carries none, yet may
-    // have created what it sent.
-    let sentKey: string | undefined;
-    let wentOut = false;
+    // The create's one record: whether a request went out, and the key the latest carried.
+    // Written as each request is handed to fetch, and its key cleared when HEY refuses the key
+    // and the create goes again without it (a resend that may create what it sends all the
+    // same).
+    const sent: Sent = { wentOut: false, key: undefined };
     try {
-      return await this.attempts(operation, meta, url, encoded, signal, destination, stall, options, probe, key, (sent) => {
-        wentOut = true;
-        sentKey = sent;
-      });
+      return await this.attempts(operation, meta, url, encoded, signal, destination, stall, options, probe, key, sent);
     } catch (error) {
-      if (!keyed || !wentOut) throw error;
-      if (sentKey === undefined) {
-        // Keyless, but a network failure of a create that went out is not retryable either.
-        if (error instanceof HeyError && error.code === "network" && error.retryable) throw withIdempotencyKey(error);
-        throw error;
-      }
-      if (error instanceof HeyError) throw withIdempotencyKey(error, sentKey);
-      // The caller's cancellation passes as it is; the client's own timeout is a lost answer
-      // like any other, and names the key it went out under.
-      if (options.signal?.aborted || !signal.aborted) throw error;
-      throw new HeyError(
-        "network",
-        "The request timed out",
-        0,
-        false,
-        "",
-        "The create may or may not have happened: check, or resend it under the same Idempotency-Key to a server that honours keys",
-        { cause: error },
-        [],
-        undefined,
-        undefined,
-        sentKey,
-      );
+      // The one exit a keyed create's failure leaves by, decided from the record alone.
+      throw keyed ? decided(error, sent, signal, options.signal) : error;
     }
   }
   /** The probe: one GetIdentity, one attempt, no key, no token, only its key support read. */
@@ -621,7 +631,7 @@ class HttpTransport implements Transport {
     options: RequestOptions,
     probe: boolean,
     key: string | undefined,
-    sending: (key: string | undefined) => void,
+    sent: Sent,
   ): Promise<ApiResponse<unknown>> {
     let refreshed = false;
     const mode: FreshnessMode =
@@ -704,7 +714,9 @@ class HttpTransport implements Transport {
       if (cached) headers.set("If-None-Match", cached.headers.get("ETag")!);
       let response: Response;
       signal.throwIfAborted();
-      sending(sentKey);
+      // Handed to fetch: as far as the record knows, it went out.
+      sent.wentOut = true;
+      sent.key = sentKey;
       try {
         response = await this.fetch(url, {
           method: meta.method,
@@ -883,6 +895,7 @@ class HttpTransport implements Transport {
         refusal === "idempotency_unsupported"
       ) {
         keyless = true;
+        sent.key = undefined;
         continue;
       }
       if (meta.emptyOn?.includes(response.status)) {

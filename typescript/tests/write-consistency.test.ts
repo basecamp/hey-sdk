@@ -5,6 +5,7 @@ import { createServer, type IncomingHttpHeaders } from "node:http";
 import {
   HeyClient,
   HeyError,
+  keptDraftId,
   NotConfirmedError,
   OutcomeUnknownError,
 } from "../src/index.js";
@@ -520,6 +521,70 @@ describe("refusals and the key on errors", () => {
     const error = await failure(create(client));
     expect(error).toMatchObject({ code: "api_error", httpStatus: 503, retryable: true });
     expect((error as HeyError).idempotencyKey).toBe(m.requests[2]!.headers.get("Idempotency-Key"));
+  });
+
+  it("a keyless resend after a refused key that times out is a network error, not retryable, with no key", async () => {
+    const m = mock([json({ error: "x", code: "idempotency_unsupported" }, 400, honoured), hang]);
+    const client = new HeyClient({ token: "t", fetch: m.fetch, timeoutMs: 100 });
+    const error = await failure(create(client));
+    expect(m.requests).toHaveLength(2);
+    expect(m.requests[1]!.headers.has("Idempotency-Key")).toBe(false);
+    expect(error).toBeInstanceOf(HeyError);
+    expect(error).toMatchObject({ code: "network", retryable: false });
+    expect((error as HeyError).idempotencyKey).toBeUndefined();
+    expect((error as HeyError).hint).not.toMatch(/Idempotency-Key/);
+  });
+
+  it("a keyed create that times out before anything went out is left as it was", async () => {
+    const fetch = async () => {
+      throw new Error("unreachable");
+    };
+    const client = new HeyClient({ token: { getToken: () => new Promise<string>(() => {}) }, fetch, timeoutMs: 20 });
+    const error = await failure(create(client, { idempotencyKey: "k-unsent" }));
+    expect(error).not.toBeInstanceOf(HeyError);
+    expect((error as Error).name).toBe("TimeoutError");
+  });
+
+  it("a send's kept-draft error carries the create's key", async () => {
+    const m = mock([new Response(null, { status: 303, headers: { Location: "/messages/77/edit" } })]);
+    const client = new HeyClient({ token: "t", fetch: m.fetch });
+    const error = await failure(
+      client.createMessage({ body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } } as never),
+    );
+    expect(error).toBeInstanceOf(HeyError);
+    expect(keptDraftId((error as HeyError).location)).toBe(77);
+    expect(m.requests).toHaveLength(1);
+    expect((error as HeyError).idempotencyKey).toMatch(UUID7);
+    expect((error as HeyError).idempotencyKey).toBe(m.requests[0]!.headers.get("Idempotency-Key"));
+  });
+
+  it("one error instance a fetch hands two keyed creates is copied, each naming its own call's key", async () => {
+    for (const shared of [
+      new HeyError("network", "shared", 0, true),
+      new Error("shared"),
+    ]) {
+      const fetch: typeof globalThis.fetch = async () => {
+        throw shared;
+      };
+      const client = new HeyClient({ token: "t", fetch, maxRetries: 0 });
+      const first = (await failure(create(client, { idempotencyKey: "k-first" }))) as HeyError;
+      const snapshot = { ...first, message: first.message, cause: first.cause };
+      const second = (await failure(create(client, { idempotencyKey: "k-second" }))) as HeyError;
+      const label = shared.constructor.name;
+      for (const error of [first, second]) {
+        expect(error, label).toBeInstanceOf(HeyError);
+        expect(error, label).toMatchObject({ code: "network", retryable: false });
+        expect(error, label).not.toBe(shared);
+      }
+      expect(first.idempotencyKey, label).toBe("k-first");
+      expect(second.idempotencyKey, label).toBe("k-second");
+      expect(second, label).not.toBe(first);
+      // The first call's error is as it was, and the shared instance was never changed.
+      expect({ ...first, message: first.message, cause: first.cause }, label).toEqual(snapshot);
+      expect(first.idempotencyKey, label).toBe("k-first");
+      if (shared instanceof HeyError)
+        expect(shared, label).toMatchObject({ retryable: true, idempotencyKey: undefined });
+    }
   });
 
   it("the client's timeout is a lost answer carrying the key; the caller's cancellation passes as it is", async () => {

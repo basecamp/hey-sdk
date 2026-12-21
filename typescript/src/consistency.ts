@@ -279,22 +279,28 @@ export function mayHaveBeenSent(error: unknown): boolean {
 }
 
 /**
- * `error`, a keyed create's, carrying the key it sent (none for the resend without a refused
- * key); a network error made non-retryable.
+ * `error`, which ended a keyed create once a request for it went out, as that create reports
+ * it: carrying `key`, the key the last request carried (none once the server refused it),
+ * unless it already carries one, and not retryable when it is a network error. A copy when
+ * anything changes, never the error changed in place: a fetch, a credential provider or a
+ * shared refresh may hand the same error to many calls. The one place a key or retryability
+ * is set on an error that already exists.
  */
-export function withIdempotencyKey(error: HeyError, key?: string): HeyError {
-  if (error.idempotencyKey !== undefined) return error;
+export function withIdempotencyKey(error: HeyError, key: string | undefined): HeyError {
+  const carried = error.idempotencyKey ?? key;
+  const retryable = error.code === "network" ? false : error.retryable;
+  if (carried === error.idempotencyKey && retryable === error.retryable) return error;
   return new HeyError(
     error.code,
     error.message,
     error.httpStatus,
-    error.code === "network" ? false : error.retryable,
+    retryable,
     error.requestId,
     error.hint,
     { cause: error.cause },
     error.fieldErrors,
     error.oauthError,
     error.location,
-    key,
+    carried,
   );
 }

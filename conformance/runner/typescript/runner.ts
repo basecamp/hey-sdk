@@ -244,20 +244,32 @@ async function run(tc: Fixture) {
   let priorFailure: Error | undefined;
   try {
     let token = "conformance-test-token";
+    // Once the server has received this many requests, every later signing fails with the
+    // SDK's own retryable network error: counted from what the server received, not from how
+    // often the token was read.
+    const signingFailsAfter: number | undefined = tc.configOverrides?.signingFailsAfter;
+    const getToken = () => {
+      if (signingFailsAfter !== undefined && requests.length >= signingFailsAfter)
+        throw new HeyError("network", "Signing failed", 0, true);
+      return token;
+    };
     let client = new HeyClient({
       baseUrl: tc.configOverrides?.baseUrl ?? baseUrl,
       token: tc.configOverrides?.refreshableCredentials
         ? {
-            getToken: () => token,
+            getToken,
             refresh: () => {
               refreshes++;
               token = "conformance-refreshed-token";
             },
           }
-        : token,
+        : signingFailsAfter !== undefined
+          ? { getToken }
+          : token,
       cache: !!tc.configOverrides?.cacheEnabled,
       maxRetries: tc.configOverrides?.maxRetries,
       baseDelayMs: tc.configOverrides?.baseDelayMs,
+      timeoutMs: tc.configOverrides?.timeoutMs,
     });
     if (tc.configOverrides?.accountId)
       client = await client.forAccount(tc.configOverrides.accountId);
@@ -353,6 +365,8 @@ async function run(tc: Fixture) {
             (sends.has(tc.operation) ? keptDraftId((error as HeyError).location) : undefined) ?? 0,
             a.expected,
           );
+        // null is the field absent: an error that carries no key.
+        else if (a.expected === null) assert.equal(at(error, a.path) ?? null, null, `error carries ${a.path}`);
         else assert.deepEqual(at(error, a.path), a.expected);
         break;
       case "statusCode":

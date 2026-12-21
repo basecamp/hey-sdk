@@ -59,7 +59,8 @@ const shapes: Record<string, { required: Record<string, Check>; optional?: Recor
 };
 const errorFields: Record<string, Check> = {
   httpStatus: integer, retryable: value => typeof value === "boolean", requestId: text, keptDraftId: entryId,
-  idempotencyKey: nonempty, freshness: value => value === "stale" || value === "unknown",
+  // null: the error carries no key.
+  idempotencyKey: value => value === null || nonempty(value), freshness: value => value === "stale" || value === "unknown",
   fieldErrors: value => Array.isArray(value) && value.every(entry =>
     record(entry) && text(entry.message) && (entry.field === undefined || text(entry.field))),
 };
@@ -73,6 +74,10 @@ const config: Record<string, Check> = {
   maxRetries: integer,
   baseDelayMs: integer,
   refreshableCredentials: value => typeof value === "boolean",
+  // Once the mock server has received this many requests, every later signing fails.
+  signingFailsAfter: integer,
+  // The client's own per-request timeout.
+  timeoutMs: value => integer(value) && (value as number) > 0,
 };
 export function repetitionCount(value: unknown): number {
   assert.ok(integer(value), "repeatOperation must be a nonnegative safe integer");
