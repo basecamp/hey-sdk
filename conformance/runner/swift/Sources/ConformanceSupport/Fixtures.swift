@@ -129,6 +129,11 @@ public struct ConfigOverrides: Sendable {
     public var accountId: Int?
     public var maxRetries: Int?
     public var baseDelayMs: Int?
+    /// Once the mock server has received this many requests, every later signing fails with the
+    /// SDK's own retryable network error.
+    public var signingFailsAfter: Int?
+    /// The client's own per-request timeout, in milliseconds.
+    public var timeoutMs: Int?
 
     public init() {}
 
@@ -140,6 +145,8 @@ public struct ConfigOverrides: Sendable {
         accountId = fixture["accountId"]?.int
         maxRetries = fixture["maxRetries"]?.int
         baseDelayMs = fixture["baseDelayMs"]?.int
+        signingFailsAfter = fixture["signingFailsAfter"]?.int
+        timeoutMs = fixture["timeoutMs"]?.int
     }
 }
 

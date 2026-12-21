@@ -335,12 +335,47 @@ struct CallKey: Sendable {
     var minted: Bool
 }
 
-extension HeyError {
-    /// The error a keyed POST fails with: its type and code kept, but a network error is not
-    /// retryable, since a blind resend duplicates the create on a server that does not honour keys.
-    /// ``HeyError`` is a closed enum and carries no key; a caller that needs the key passes its own
+/// What one create's call has sent (docs/write-consistency.md, "The key on other errors"):
+/// whether a request for it has gone out, and the key the last one carried. A value the call
+/// owns across every attempt and the keyless resend, so no resend resets it and no other call
+/// shares it. Written only as each request is handed to the transport, and when the server
+/// refuses the key and the create is resent without it.
+struct CreateRecord: Sendable {
+    /// A request for the create has been handed to the transport.
+    private(set) var wentOut = false
+    /// The key the last request carried, nil once the server refused it. HEY's own refusals that
+    /// name the key (``OutcomeUnknownError``) take it from here.
+    private(set) var key: String?
+
+    /// A request is handed to the transport under `key`.
+    mutating func record(key: String?) {
+        wentOut = true
+        self.key = key
+    }
+
+    /// The server refused the key: the create is resent without it.
+    mutating func dropKey() {
+        key = nil
+    }
+
+    /// The error the create's call ends with, decided here alone. Before anything went out it is
+    /// left as it is. Once a request has gone out, a network error is not retryable, whether or not
+    /// the key was refused: the create may have happened, and a blind resend duplicates it on a
+    /// server that does not honour keys. Anything that is not a ``HeyError`` — the caller's own
+    /// cancellation, a provider's error of its own — passes as it is.
+    ///
+    /// ``HeyError`` is a closed enum and carries no key; a caller that needs it passes its own
     /// (``RequestOptions/idempotencyKey``).
-    func keyedCreateFailure() -> HeyError {
+    func decided(_ error: any Error) -> any Error {
+        guard wentOut, !isCancellation(error), let failure = error as? HeyError else { return error }
+        return failure.notRetryable()
+    }
+}
+
+extension HeyError {
+    /// A copy of a retryable network error that is not retryable; any other error as it is. A
+    /// ``HeyError`` is a value, so the error a transport or provider handed back is never changed.
+    func notRetryable() -> HeyError {
         guard case let .network(message, true, detail) = self else { return self }
         return .network(message: message, retryable: false, detail: detail)
     }

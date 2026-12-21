@@ -171,12 +171,15 @@ private func checkErrorField(_ run: Run, _ assertion: Assertion) throws {
     case "idempotencyKey":
         // Swift's closed HeyError carries no key (docs/write-consistency.md, "Per SDK"): a caller
         // that needs it passes its own. So the key is the case's own, and only when the case's last
-        // request went out under exactly that key.
-        let expected = try expectedString(assertion, "errorField.idempotencyKey")
+        // request went out under exactly that key; a minted key never reaches the caller, so a
+        // case without its own key always reads as carrying none. `expected: null` is no key.
+        let expected: String? = assertion.expected == .null ? nil : try expectedString(assertion, "errorField.idempotencyKey")
         let callerKey = run.testCase.requestOptions.idempotencyKey
         let sent = run.recorded.count > 0 ? run.recorded.header(lastKeyedIndex(run), "Idempotency-Key") : nil
         let actual = callerKey != nil && sent == callerKey ? callerKey : nil
-        if actual != expected { throw fail("Expected error idempotencyKey \"\(expected)\", got \(actual.map { "\"\($0)\"" } ?? "none sent")") }
+        if actual != expected {
+            throw fail("Expected error idempotencyKey \(expected.map { "\"\($0)\"" } ?? "none"), got \(actual.map { "\"\($0)\"" } ?? "none sent")")
+        }
     case "httpStatus":
         let expected = try expectedInt(assertion, "errorField.httpStatus")
         let actual = error.httpStatus ?? 0

@@ -30,6 +30,9 @@ public final class MockHEY: @unchecked Sendable {
 
     public var baseURL: String { server.baseURL }
 
+    /// How many requests the server has received so far.
+    public var receivedCount: Int { server.requests.count }
+
     public init(_ responses: [MockResponse]) throws {
         server = try LoopbackServer { [weak self] index, _ in
             guard index < responses.count else {

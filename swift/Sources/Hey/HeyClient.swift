@@ -367,7 +367,21 @@ public final class HeyClient: Sendable {
             if let callerKey = operation.callerKey { try IdempotencyKey.validate(callerKey) }
             key = operation.callerKey.map { CallKey(value: $0, minted: false) } ?? CallKey(value: IdempotencyKey.mint(), minted: true)
         }
-        var answered = try await attempt(operation, url, key: key)
+        // The one record of what this call has sent, kept by the call across every attempt and
+        // the keyless resend, and the one place a create's failure is decided from it
+        // (docs/write-consistency.md, "The key on other errors"). Nothing below decides it.
+        var record = CreateRecord()
+        do {
+            return try await exchange(operation, url, key: key, record: &record)
+        } catch {
+            throw operation.isKeyedCreate ? record.decided(error) : error
+        }
+    }
+
+    /// Sends the operation through its attempts, and a refused minted key's one resend without it,
+    /// noting in `record` each request handed to the transport and the key it carried.
+    private func exchange(_ operation: HeyOperation, _ url: URL, key: CallKey?, record: inout CreateRecord) async throws -> Response {
+        var answered = try await attempt(operation, url, key: key, record: &record)
         // A server that refuses keys gets the create once more without the one the SDK minted: a
         // new request, never retried. A caller's key is the caller's to drop, and an open-world
         // create, which can reach people outside the mailbox, is never sent again.
@@ -379,10 +393,10 @@ public final class HeyClient: Sendable {
             shared.hooks.onRequestEnd(answered.info, result: RequestResult(statusCode: 400, duration: answered.duration, error: refusal))
             var once = operation
             once.skipsRetry = true
-            key = nil
-            answered = try await attempt(once, url, key: nil)
+            record.dropKey()
+            answered = try await attempt(once, url, key: nil, record: &record)
         }
-        let outcome = Result { try finish(operation, answered, key: key?.value) }
+        let outcome = Result { try finish(operation, answered, key: record.key) }
         let fromCache = (try? outcome.get())?.fromCache ?? false
         var error: (any Error)?
         if case let .failure(failure) = outcome { error = failure }
@@ -482,8 +496,9 @@ public final class HeyClient: Sendable {
     }
 
     /// Sends the operation as many times as its retry budget and HEY's answers call for, and hands
-    /// back the answer it stopped on.
-    private func attempt(_ operation: HeyOperation, _ url: URL, key: CallKey?) async throws -> Answered {
+    /// back the answer it stopped on. Each request is noted in `record` as it is handed to the
+    /// transport; what a failure means for the create is the call's to decide (`dispatch`), not this.
+    private func attempt(_ operation: HeyOperation, _ url: URL, key: CallKey?, record: inout CreateRecord) async throws -> Answered {
         let hooks = shared.hooks
         let keyed = key != nil
         let budget = budget(operation, keyed: keyed)
@@ -498,119 +513,110 @@ public final class HeyClient: Sendable {
         var delay = budget.delay
         var refreshed = false
         var cached: (key: String, entry: CachedResponse)?
-        // A create's failure once a request for it has gone out, whatever throws it — a later
-        // attempt's signing, a credential refresh, the transport — is not retryable: the create
-        // may have happened, and a blind resend duplicates on a server that does not honour keys.
-        // That holds for the one resend without the key the server refused too.
-        let creates = operation.isKeyedCreate
-        var sent = false
 
-        do {
-            while true {
-                let prepared = try await prepare(operation, url, cached, key: key?.value)
-                cached = prepared.cached
-                // A URL that authenticates itself carries its signature in the open, so the hooks hear
-                // its origin and nothing more.
-                let info = RequestInfo(
-                    method: operation.method.rawValue,
-                    url: operation.carriesItsSignature ? redactURLs(url.absoluteString) : url.absoluteString,
-                    attempt: attempt)
-                hooks.onRequestStart(info)
-                let started = shared.clock()
-                let received: Received
-                sent = true
-                do {
-                    received = try await transmit(operation, url, prepared)
-                } catch let unsigned as Unsigned {
-                    // The strategy could not sign a hop: its failure, as it would be on the first
-                    // request, not a network failure a resend would repeat.
-                    hooks.onRequestEnd(info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: unsigned.failure))
-                    throw unsigned.failure
-                } catch {
-                    if isCancellation(error) {
-                        hooks.onRequestEnd(
-                            info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: reported(error, "request cancelled")))
-                        // Still a cancellation, but the transport's names the URL it was cut off from.
-                        throw projectedTransportError(error, apiOrigin: shared.baseURL, requested: requestedURL(operation, url))
-                    }
-                    // Once a download's file has been handed a byte, a resend could write the file twice.
-                    let reached = operation.bodySink?.reached ?? false
-                    let failure = reached
-                        ? networkFailure(error, requested: requestedURL(operation, url), retryable: false)
-                        : (error as? HeyError) ?? networkFailure(error, requested: requestedURL(operation, url))
-                    hooks.onRequestEnd(info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: failure))
-                    // A keyed create's lost answer, while its origin's support is unknown, earns one
-                    // probe when an honoured origin would have resent it: if the probe says keys are
-                    // honoured, the create is resent under the same key.
-                    if keyed, !probed, !openWorld, failure.isRetryable, attempt < attempts,
-                       shared.idempotency.state == .unknown, IdempotencyKey.isAmbiguous(error), !Task.isCancelled
-                    {
-                        probed = true
-                        await probeIdempotencySupport()
-                    }
-                    if failure.isRetryable, attempt < attempts, resendsKeyed() {
-                        let wait = waitFor(delay)
-                        hooks.onRetry(info, attempt: attempt + 1, error: failure, delay: wait)
-                        try await shared.sleep(wait)
-                        delay = nextDelay(delay)
-                        attempt += 1
-                        continue
-                    }
-                    throw keyed ? failure.keyedCreateFailure() : failure
+        while true {
+            let prepared = try await prepare(operation, url, cached, key: key?.value)
+            cached = prepared.cached
+            // A URL that authenticates itself carries its signature in the open, so the hooks hear
+            // its origin and nothing more.
+            let info = RequestInfo(
+                method: operation.method.rawValue,
+                url: operation.carriesItsSignature ? redactURLs(url.absoluteString) : url.absoluteString,
+                attempt: attempt)
+            hooks.onRequestStart(info)
+            let started = shared.clock()
+            let received: Received
+            // Handed to the transport: gone out, as far as the record knows, under this key.
+            record.record(key: key?.value)
+            do {
+                received = try await transmit(operation, url, prepared)
+            } catch let unsigned as Unsigned {
+                // The strategy could not sign a hop: its failure, as it would be on the first
+                // request, not a network failure a resend would repeat.
+                hooks.onRequestEnd(info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: unsigned.failure))
+                throw unsigned.failure
+            } catch {
+                if isCancellation(error) {
+                    hooks.onRequestEnd(
+                        info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: reported(error, "request cancelled")))
+                    // Still a cancellation, but the transport's names the URL it was cut off from.
+                    throw projectedTransportError(error, apiOrigin: shared.baseURL, requested: requestedURL(operation, url))
                 }
-                let duration = shared.clock() - started
-
-                let status = received.status
-                // A keyed create HEY is still running under its key is retried like a 503, its
-                // Retry-After honoured; any other 409 is final.
-                let inProgress = keyed && status == 409 && IdempotencyKey.errorCode(received.body) == IdempotencyKey.inProgress
-                let retryable = (budget.retryOn.contains(status) || inProgress) && resendsKeyed()
-                // A 401 from a hop that carried no credentials rejected none of HEY's: there is nothing
-                // to refresh, and nothing a resend would change.
-                if status == 401, received.authenticated, !refreshed {
-                    let renewed: Bool
-                    do {
-                        renewed = try await refreshCredentials(received.signedUnder, received.bearer)
-                    } catch {
-                        hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: reported(error, "request cancelled")))
-                        throw error
-                    }
-                    // A followed redirect is a read's alone (HeyOperation.followsHops), so a 401 here
-                    // is never a hop of a write that already went through.
-                    if renewed {
-                        let cause = HeyError.auth(message: "Token refreshed", detail: ErrorDetail())
-                        hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: cause))
-                        hooks.onRetry(info, attempt: attempt + 1, error: cause, delay: .zero)
-                        refreshed = true
-                        attempt += 1
-                        attempts = max(attempts, attempt)
-                        continue
-                    }
+                // Once a download's file has been handed a byte, a resend could write the file twice.
+                let reached = operation.bodySink?.reached ?? false
+                let failure = reached
+                    ? networkFailure(error, requested: requestedURL(operation, url), retryable: false)
+                    : (error as? HeyError) ?? networkFailure(error, requested: requestedURL(operation, url))
+                hooks.onRequestEnd(info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: failure))
+                // A keyed create's lost answer, while its origin's support is unknown, earns one
+                // probe when an honoured origin would have resent it: if the probe says keys are
+                // honoured, the create is resent under the same key.
+                if keyed, !probed, !openWorld, failure.isRetryable, attempt < attempts,
+                   shared.idempotency.state == .unknown, IdempotencyKey.isAmbiguous(error), !Task.isCancelled
+                {
+                    probed = true
+                    await probeIdempotencySupport()
                 }
-                // A Retry-After on any status that earns a resend — a 503 says how long the outage is
-                // expected to last as plainly as a 429 says how long to back off — honoured as given up
-                // to the ceiling, zero included: HEY saying "now" is not a reason to wait the backoff
-                // instead. Past the ceiling it is not waited out: the answer goes back as its error, as
-                // on the last attempt, with HEY's value on it and no resend heard.
-                let asked = retryAfterSeconds(received.headers["Retry-After"])
-                if retryable, attempt < attempts, (asked ?? 0) <= retryAfterCeilingSeconds {
-                    let cause = HeyError.fromResponse(status: status, method: operation.method, headers: received.headers, body: Data())
-                    let wait = asked.map { Duration.seconds($0) } ?? waitFor(delay)
-                    hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: cause))
-                    hooks.onRetry(info, attempt: attempt + 1, error: cause, delay: wait)
+                if failure.isRetryable, attempt < attempts, resendsKeyed() {
+                    let wait = waitFor(delay)
+                    hooks.onRetry(info, attempt: attempt + 1, error: failure, delay: wait)
                     try await shared.sleep(wait)
                     delay = nextDelay(delay)
                     attempt += 1
                     continue
                 }
-                // An answer reached through a redirect is another resource's: the entry looked up for the
-                // URL asked for neither satisfies its 304 nor takes its body.
-                return Answered(
-                    received: received, cached: received.redirected ? nil : cached, info: info, duration: duration,
-                    credentialNames: prepared.credentials.names)
+                throw failure
             }
-        } catch let failure as HeyError where creates && sent {
-            throw failure.keyedCreateFailure()
+            let duration = shared.clock() - started
+
+            let status = received.status
+            // A keyed create HEY is still running under its key is retried like a 503, its
+            // Retry-After honoured; any other 409 is final.
+            let inProgress = keyed && status == 409 && IdempotencyKey.errorCode(received.body) == IdempotencyKey.inProgress
+            let retryable = (budget.retryOn.contains(status) || inProgress) && resendsKeyed()
+            // A 401 from a hop that carried no credentials rejected none of HEY's: there is nothing
+            // to refresh, and nothing a resend would change.
+            if status == 401, received.authenticated, !refreshed {
+                let renewed: Bool
+                do {
+                    renewed = try await refreshCredentials(received.signedUnder, received.bearer)
+                } catch {
+                    hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: reported(error, "request cancelled")))
+                    throw error
+                }
+                // A followed redirect is a read's alone (HeyOperation.followsHops), so a 401 here
+                // is never a hop of a write that already went through.
+                if renewed {
+                    let cause = HeyError.auth(message: "Token refreshed", detail: ErrorDetail())
+                    hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: cause))
+                    hooks.onRetry(info, attempt: attempt + 1, error: cause, delay: .zero)
+                    refreshed = true
+                    attempt += 1
+                    attempts = max(attempts, attempt)
+                    continue
+                }
+            }
+            // A Retry-After on any status that earns a resend — a 503 says how long the outage is
+            // expected to last as plainly as a 429 says how long to back off — honoured as given up
+            // to the ceiling, zero included: HEY saying "now" is not a reason to wait the backoff
+            // instead. Past the ceiling it is not waited out: the answer goes back as its error, as
+            // on the last attempt, with HEY's value on it and no resend heard.
+            let asked = retryAfterSeconds(received.headers["Retry-After"])
+            if retryable, attempt < attempts, (asked ?? 0) <= retryAfterCeilingSeconds {
+                let cause = HeyError.fromResponse(status: status, method: operation.method, headers: received.headers, body: Data())
+                let wait = asked.map { Duration.seconds($0) } ?? waitFor(delay)
+                hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: cause))
+                hooks.onRetry(info, attempt: attempt + 1, error: cause, delay: wait)
+                try await shared.sleep(wait)
+                delay = nextDelay(delay)
+                attempt += 1
+                continue
+            }
+            // An answer reached through a redirect is another resource's: the entry looked up for the
+            // URL asked for neither satisfies its 304 nor takes its body.
+            return Answered(
+                received: received, cached: received.redirected ? nil : cached, info: info, duration: duration,
+                credentialNames: prepared.credentials.names)
         }
     }
 

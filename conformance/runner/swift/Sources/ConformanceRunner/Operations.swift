@@ -9,9 +9,11 @@ private let refreshedToken = "conformance-refreshed-token"
 /// says, answering what the last run did. A case at the generated layer goes on past a run that
 /// failed with a status HEY answered, as the Go runner's generated client does; any other failure
 /// ends the case. Each refresh the client asks for is counted in `refreshes`.
-func executeCase(_ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCounter) async -> Result<Outcome, any Error> {
+func executeCase(
+    _ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCounter, received: @escaping @Sendable () -> Int = { 0 }
+) async -> Result<Outcome, any Error> {
     let client: HeyClient
-    switch await capture({ try await clientFor(testCase, baseURL, refreshes) }) {
+    switch await capture({ try await clientFor(testCase, baseURL, refreshes, received: received) }) {
     case let .success(built): client = built
     case let .failure(error): return .failure(error)
     }
@@ -32,22 +34,29 @@ func executeCase(_ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCo
     return outcome
 }
 
-/// The client layer the case exercises.
-func clientFor(_ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCounter = RefreshCounter()) async throws -> HeyClient {
+/// The client layer the case exercises. `received` counts the requests the mock server has had,
+/// for `signingFailsAfter`.
+func clientFor(
+    _ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCounter = RefreshCounter(),
+    received: @escaping @Sendable () -> Int = { 0 }
+) async throws -> HeyClient {
     let overrides = testCase.configOverrides
-    let credentials = ConformanceCredentials(refreshable: overrides.refreshableCredentials, refreshes: refreshes)
+    let credentials = ConformanceCredentials(
+        refreshable: overrides.refreshableCredentials, refreshes: refreshes, failsAfter: overrides.signingFailsAfter, received: received)
+    // The client's own per-request timeout, when the case sets one; the SDK's default otherwise.
+    let timeout = overrides.timeoutMs.map { Duration.milliseconds($0) } ?? HeyConfig.defaultTimeout
     if testCase.isHeyLayer {
-        var config = HeyConfig(baseURL: baseURL, enableCache: overrides.cacheEnabled, maxRetries: overrides.maxRetries ?? 0)
+        var config = HeyConfig(baseURL: baseURL, enableCache: overrides.cacheEnabled, timeout: timeout, maxRetries: overrides.maxRetries ?? 0)
         if let delay = overrides.baseDelayMs { config.baseRetryDelay = .milliseconds(delay) }
         return try HeyClient(tokenProvider: credentials, config: config)
     }
     if let accountId = overrides.accountId {
-        return try await HeyClient(tokenProvider: credentials, config: HeyConfig(baseURL: baseURL, maxRetries: 0))
+        return try await HeyClient(tokenProvider: credentials, config: HeyConfig(baseURL: baseURL, timeout: timeout, maxRetries: 0))
             .forAccount(accountId)
     }
     return try HeyClient(
         tokenProvider: credentials,
-        config: HeyConfig(baseURL: baseURL, maxRetries: 3, baseRetryDelay: .seconds(1), maxRetryDelay: .seconds(30)))
+        config: HeyConfig(baseURL: baseURL, timeout: timeout, maxRetries: 3, baseRetryDelay: .seconds(1), maxRetryDelay: .seconds(30)))
 }
 
 /// A prior call that failed, which fails the case whatever its assertions say.
@@ -69,19 +78,29 @@ final class RefreshCounter: @unchecked Sendable {
 }
 
 /// The token every request goes out with. A refreshable one is swapped for the refreshed token on a 401.
+/// With `failsAfter`, once the server has received that many requests every signing fails with
+/// the SDK's own retryable network error: counted in requests, not reads of the token, since the
+/// SDK may read it more than once per request.
 private final class ConformanceCredentials: TokenProvider, @unchecked Sendable {
     private let refreshable: Bool
     private let refreshes: RefreshCounter
+    private let failsAfter: Int?
+    private let received: @Sendable () -> Int
     private let lock = NSLock()
     private var token = conformanceToken
 
-    init(refreshable: Bool, refreshes: RefreshCounter) {
+    init(refreshable: Bool, refreshes: RefreshCounter, failsAfter: Int?, received: @escaping @Sendable () -> Int) {
         self.refreshable = refreshable
         self.refreshes = refreshes
+        self.failsAfter = failsAfter
+        self.received = received
     }
 
     func accessToken() async throws -> String {
-        lock.withLock { token }
+        if let failsAfter, received() >= failsAfter {
+            throw HeyError.network(message: "signing failed", retryable: true, detail: ErrorDetail())
+        }
+        return lock.withLock { token }
     }
 
     func refresh() async throws -> Bool {

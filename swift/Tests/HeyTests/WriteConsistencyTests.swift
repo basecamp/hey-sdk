@@ -506,6 +506,12 @@ final class WriteConsistencyTests: XCTestCase {
                 name: "the resend without the refused key",
                 answers: [status(400, refusal), failure(URLError(.networkConnectionLost))],
                 provider: ScriptedProvider(onRefresh: { _, _ in false })),
+            // The keyless resend is its own round of attempts; the call's record that the keyed
+            // request went out is not reset by it.
+            Case(
+                name: "the signing of the resend without the refused key",
+                answers: [status(400, refusal)],
+                provider: ScriptedProvider(onSign: { _, signing in if signing > 1 { throw lost }; return "t" }, onRefresh: { _, _ in false })),
         ]
         for testCase in cases {
             let hey = MockHey(testCase.answers)
