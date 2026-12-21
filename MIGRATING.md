@@ -6,9 +6,9 @@ is not versioned here; the conformance fixtures under `conformance/tests/` hold 
 ## Every SDK: the first release after 0.43.0
 
 Read-your-writes tokens and idempotency keys
-([docs/write-consistency.md](docs/write-consistency.md)) are additive: every call compiles
-unchanged, and since HEY honours no `Idempotency-Key` yet, no create is resent. Two things a
-caller can see:
+([docs/write-consistency.md](docs/write-consistency.md)) are a breaking change. Most calls
+compile unchanged, and since HEY honours no `Idempotency-Key` yet, no create is resent, but
+what a create's failure says changes, and Kotlin's `RequestOptions` changes shape:
 
 - **A create's network error is no longer retryable once the create has gone out.** Every
   non-idempotent POST of a modelled operation now carries an `Idempotency-Key`, and an error
