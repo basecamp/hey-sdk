@@ -343,7 +343,7 @@ func (m *AuthManager) refreshLocked(ctx context.Context, origin string, creds *C
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := limitedReadAll(resp.Body, MaxErrorBodyBytes)
-		return ErrAPI(resp.StatusCode, fmt.Sprintf("token refresh failed: %s", truncateString(string(body), MaxErrorMessageBytes)))
+		return answerError(resp, ErrAPI(resp.StatusCode, fmt.Sprintf("token refresh failed: %s", truncateString(string(body), MaxErrorMessageBytes))))
 	}
 
 	var tokenResp struct {

@@ -97,7 +97,7 @@ func (s *TopicsService) GetNotificationBell(ctx context.Context, topicID int64) 
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the bell of topic %d", resp.StatusCode(), topicID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the bell of topic %d", resp.StatusCode(), topicID)))
 		}
 		notifying = resp.JSON200.Notifying
 		return nil
@@ -235,7 +235,7 @@ func (s *TopicsService) GetCommentAudience(ctx context.Context, topicID int64) (
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the audience of topic %d", resp.StatusCode(), topicID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the audience of topic %d", resp.StatusCode(), topicID)))
 		}
 		audience = resp.JSON200
 		return nil
@@ -274,9 +274,9 @@ func (s *TopicsService) CreateComment(ctx context.Context, topicID int64, conten
 		if resp.JSON201 == nil {
 			// A HEY that predates the JSON answer redirects to the box after adding the
 			// note, so a success without the entry may still have written one.
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf(
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf(
 				"HEY answered HTTP %d without the note it created; check topic %d before adding it again",
-				resp.StatusCode(), topicID))
+				resp.StatusCode(), topicID)))
 		}
 		entry = resp.JSON201
 		return nil

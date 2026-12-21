@@ -78,7 +78,7 @@ func (s *ClipsService) Create(ctx context.Context, entryID int64, content string
 			return cerr
 		}
 		if resp.JSON201 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new clip", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new clip", resp.StatusCode())))
 		}
 		result = resp.JSON201
 		return nil

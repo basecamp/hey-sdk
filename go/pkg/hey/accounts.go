@@ -87,7 +87,7 @@ func (s *AccountsService) GetBilling(ctx context.Context, accountID int64) (resu
 			return err
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the billing", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the billing", resp.StatusCode())))
 		}
 		result = resp.JSON200
 		return nil
@@ -110,7 +110,7 @@ func (s *AccountsService) GetInvoiceURL(ctx context.Context, accountID, invoiceI
 			return err
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the invoice's address", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the invoice's address", resp.StatusCode())))
 		}
 		result = resp.JSON200.Url
 		return nil
@@ -154,7 +154,7 @@ func (s *AccountsService) GetFamily(ctx context.Context, accountID int64) (resul
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the family", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the family", resp.StatusCode())))
 		}
 		result = resp.JSON200
 		return nil
@@ -180,7 +180,7 @@ func (s *AccountsService) GetPaidStatus(ctx context.Context, accountID int64) (r
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the paid status", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the paid status", resp.StatusCode())))
 		}
 		result = resp.JSON200
 		return nil
@@ -205,7 +205,7 @@ func (s *AccountsService) ListExports(ctx context.Context, accountID int64) (res
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the exports", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the exports", resp.StatusCode())))
 		}
 		result = resp.JSON200
 		return nil
@@ -231,7 +231,7 @@ func (s *AccountsService) CreateExport(ctx context.Context, accountID int64, kin
 			return cerr
 		}
 		if resp.JSON201 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the export", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the export", resp.StatusCode())))
 		}
 		result = &resp.JSON201.Export
 		return nil
@@ -258,7 +258,7 @@ func (s *AccountsService) GetExportDownloadURL(ctx context.Context, accountID, e
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the export's address", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the export's address", resp.StatusCode())))
 		}
 		result = resp.JSON200.Url
 		return nil
@@ -284,7 +284,7 @@ func (s *AccountsService) GetFamilyInvitation(ctx context.Context, accountID int
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the invitation", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the invitation", resp.StatusCode())))
 		}
 		result = resp.JSON200
 		return nil
@@ -329,7 +329,7 @@ func (s *AccountsService) GetClosed(ctx context.Context, accountID int64) (resul
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the closed account", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the closed account", resp.StatusCode())))
 		}
 		result = resp.JSON200
 		return nil

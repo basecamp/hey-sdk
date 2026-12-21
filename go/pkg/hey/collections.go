@@ -144,7 +144,7 @@ func (s *CollectionsService) Create(ctx context.Context, params CreateCollection
 			return cerr
 		}
 		if resp.JSON201 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new collection", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new collection", resp.StatusCode())))
 		}
 		result = resp.JSON201
 		return nil

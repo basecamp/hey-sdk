@@ -20,11 +20,17 @@ import (
 
 // Every convenience that makes an error of a keyed create's answer itself, rather than through
 // CheckResponse, fails carrying the key the create went out with (answerError): a redirect it
-// takes as a refusal, a 409 it words, a 400 it reads as "nothing to undo".
+// takes as a refusal, a 409 it words, a 400 it reads as "nothing to undo", a success that
+// names nothing it can read.
 func TestConvenienceErrorsCarryTheCreatesKey(t *testing.T) {
 	family := func(w http.ResponseWriter) {
 		w.Header().Set("Location", "/accounts/7/family_reactivations/new")
 		w.WriteHeader(http.StatusSeeOther)
+	}
+	// A success that names nothing the convenience can read: no label, no snippet.
+	created := func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(http.StatusCreated)
 	}
 	reply := generated.CalendarEventReply{SenderEmailAddress: "me@hey.com", Status: "accepted"}
 	cases := []struct {
@@ -54,6 +60,14 @@ func TestConvenienceErrorsCarryTheCreatesKey(t *testing.T) {
 			_, err := c.TimeTracks().Start(ctx)
 			return err
 		}, CodeConflict},
+		{"Folders.Create", created, func(ctx context.Context, c *Client) error {
+			_, err := c.Folders().Create(ctx, "Receipts")
+			return err
+		}, CodeAPI},
+		{"Snippets.Create", created, func(ctx context.Context, c *Client) error {
+			_, err := c.Snippets().Create(ctx, "Thanks", "Thank you")
+			return err
+		}, CodeAPI},
 		{"Topics.UndoSend", func(w http.ResponseWriter) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
@@ -96,10 +110,12 @@ var core = map[string]bool{"helpers.go": true, "idempotency.go": true, "client.g
 //
 // What it holds: in the package's non-test files outside core, no call of sentIdempotencyKey,
 // no Header.Get of X-Request-Id, and no assignment or composite-literal field of an *Error's
-// RequestID or IdempotencyKey, by the type checker's reading. What it cannot see: an error
-// built with a response's status but neither field (ErrAPI(resp.StatusCode, ...) returned as
-// it is), a wrapper defined in core that a convenience calls in answerError's place, or code
-// outside this package.
+// RequestID or IdempotencyKey, by the type checker's reading; and no error constructor
+// (ErrAPI, ErrConflict and the rest) given an answer's status — an argument that reads a
+// StatusCode or a local named status — outside an answerError or formAnswerError call. What
+// it cannot see: an error built from an answer whose status it holds under another name, or
+// without its status at all; a wrapper defined in core that a convenience calls in
+// answerError's place; or code outside this package.
 func TestOnlyAnswerErrorKeysAResponse(t *testing.T) {
 	fset := token.NewFileSet()
 	names, err := filepath.Glob("*.go")
@@ -135,13 +151,40 @@ func TestOnlyAnswerErrorKeysAResponse(t *testing.T) {
 	report := func(n ast.Node, what string) {
 		found = append(found, fset.Position(n.Pos()).String()+": "+what)
 	}
+	readsStatus := func(e ast.Expr) bool {
+		reads := false
+		ast.Inspect(e, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.SelectorExpr:
+				reads = reads || n.Sel.Name == "StatusCode"
+			case *ast.Ident:
+				reads = reads || n.Name == "status"
+			}
+			return !reads
+		})
+		return reads
+	}
 	for _, f := range files {
 		if core[filepath.Base(fset.Position(f.Pos()).Filename)] {
 			continue
 		}
+		answered := map[ast.Node]bool{}
+		ast.Inspect(f, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok {
+				if id, ok := call.Fun.(*ast.Ident); ok && (id.Name == "answerError" || id.Name == "formAnswerError") {
+					for _, arg := range call.Args {
+						answered[arg] = true
+					}
+				}
+			}
+			return true
+		})
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.CallExpr:
+				if id, ok := n.Fun.(*ast.Ident); ok && strings.HasPrefix(id.Name, "Err") && !answered[n] && len(n.Args) > 0 && readsStatus(n.Args[0]) {
+					report(n, "makes an error of an answer's status outside answerError")
+				}
 				if id, ok := n.Fun.(*ast.Ident); ok && id.Name == "sentIdempotencyKey" {
 					report(n, "reads a request's key")
 				}

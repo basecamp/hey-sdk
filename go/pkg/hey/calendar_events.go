@@ -840,7 +840,7 @@ func (s *CalendarEventsService) ListForEntry(ctx context.Context, entryID, recen
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the calendar files", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the calendar files", resp.StatusCode())))
 		}
 		result = &EntryIcalEventsPage{
 			IcalEvents: *resp.JSON200,
