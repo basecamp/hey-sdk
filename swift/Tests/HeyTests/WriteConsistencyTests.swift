@@ -480,6 +480,75 @@ final class WriteConsistencyTests: XCTestCase {
         }
     }
 
+    /// Once a create has gone out, a failure from anywhere in the call — a later attempt's
+    /// signing, the credential refresh a 401 earns, the resend without a refused key — is not
+    /// retryable, as the transport's own is not.
+    func testEveryFailureAfterACreateWentOutIsNotRetryable() async throws {
+        let lost = HeyError.network(message: "lost", retryable: true, detail: ErrorDetail())
+        let refusal = #"{"error":"no","code":"idempotency_unsupported"}"#
+        struct Case {
+            let name: String
+            let answers: [Answer]
+            let provider: ScriptedProvider
+            var honoured = false
+        }
+        let cases = [
+            Case(
+                name: "a later attempt's signing",
+                answers: [failure(URLError(.networkConnectionLost))],
+                provider: ScriptedProvider(onSign: { _, signing in if signing > 1 { throw lost }; return "t" }, onRefresh: { _, _ in false }),
+                honoured: true),
+            Case(
+                name: "the refresh a 401 earns",
+                answers: [status(401)],
+                provider: ScriptedProvider(onRefresh: { _, _ in throw lost })),
+            Case(
+                name: "the resend without the refused key",
+                answers: [status(400, refusal), failure(URLError(.networkConnectionLost))],
+                provider: ScriptedProvider(onRefresh: { _, _ in false })),
+        ]
+        for testCase in cases {
+            let hey = MockHey(testCase.answers)
+            let client = try hey.client(auth: BearerAuth(tokenProvider: testCase.provider))
+            if testCase.honoured { client.shared.idempotency.observe(status: 200, honored: "?1") }
+            do {
+                _ = try await client.habits.create(body: habit)
+                XCTFail("\(testCase.name): the failure surfaces")
+            } catch let error as HeyError {
+                XCTAssertEqual(error.code, HeyError.codeNetwork, testCase.name)
+                XCTAssertFalse(error.isRetryable, "\(testCase.name): the create may have happened")
+            }
+        }
+        // Before anything went out, the signing's failure is as retryable as it was.
+        let unsent = ScriptedProvider(onSign: { _, _ in throw lost }, onRefresh: { _, _ in false })
+        do {
+            _ = try await mockHey(ok("{}")).client(auth: BearerAuth(tokenProvider: unsent)).habits.create(body: habit)
+            XCTFail("the signing's failure surfaces")
+        } catch let error as HeyError {
+            XCTAssertTrue(error.isRetryable, "nothing went out")
+        }
+    }
+
+    /// A header HEY sends once, repeated, says nothing: `Freshness` confirms no read, support
+    /// is not advertised, and no token is captured.
+    func testARepeatedConsistencyHeaderIsAmbiguous() async throws {
+        let hey = mockHey(
+            ok("[]", [("Freshness", "fresh"), ("Freshness", "stale")]),
+            ok(identityJSON, [honored, honored]),
+            ok("[]", [token("v1.a"), token("v1.b")]))
+        let client = try hey.client()
+        do {
+            _ = try await client.boxes.list(requestOptions: RequestOptions(freshness: .require))
+            XCTFail("two Freshness fields confirm nothing")
+        } catch let error as NotConfirmedError {
+            XCTAssertEqual(error, NotConfirmedError(freshness: .unknown, httpStatus: 200))
+        }
+        _ = try await client.identity.get()
+        XCTAssertEqual(client.shared.idempotency.state, .notHonoured, "a repeated advertisement is not one")
+        _ = try await client.boxes.list()
+        XCTAssertEqual(client.freshAfter.tokens(), [], "neither of two Fresh-After fields is taken")
+    }
+
     func testSupportIsSharedAndWithdrawnByA2xxWithoutTheHeader() async throws {
         let hey = mockHey(ok(identityJSON), ok(identityJSON, [honored]), ok(identityJSON))
         let root = try hey.client()

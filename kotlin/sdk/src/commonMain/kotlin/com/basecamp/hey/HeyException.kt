@@ -70,6 +70,32 @@ sealed class HeyException(
     /** The failure body as text, when there is one. */
     fun bodyText(): String? = body?.decodeToString()
 
+    /**
+     * This failure as a keyed create's, on an instance of its own: the same type, code and
+     * fields, naming [key] (when this names none), and not retryable when it is a network
+     * error, since the create may have happened. A copy rather than this error changed, since
+     * a failure such as a credential refresh's is one instance that every call waiting on it
+     * gets, and each of those calls sent its own key, or none.
+     */
+    internal fun keyedCopy(key: String?): HeyException {
+        val copy = when (this) {
+            is Auth -> Auth(message.orEmpty(), hint, requestId, body, cause)
+            is SudoRequired -> SudoRequired(message.orEmpty(), hint, requestId, body)
+            is Forbidden -> Forbidden(message.orEmpty(), hint, requestId, body)
+            is NotFound -> NotFound(message.orEmpty(), hint, requestId, body)
+            is RateLimit -> RateLimit(retryAfterSeconds, message.orEmpty(), hint, requestId, body)
+            is Network -> Network(message.orEmpty(), hint, cause, retryable = false)
+            is Api -> Api(message.orEmpty(), httpStatus, hint, retryable, requestId, body, cause).also { it.keptDraftId = keptDraftId }
+            is Validation -> Validation(message.orEmpty(), hint, httpStatus ?: 422, requestId, body)
+            is Conflict -> Conflict(message.orEmpty(), hint, requestId, body)
+            is Ambiguous -> Ambiguous(resource, matches, hint)
+            is Usage -> Usage(message.orEmpty(), hint)
+        }
+        copy.responseTooLarge = responseTooLarge
+        copy.idempotencyKey = idempotencyKey ?: key
+        return copy
+    }
+
     override fun toString(): String {
         val name = this::class.simpleName
         return if (hint == null) "$name: $message" else "$name: $message: $hint"

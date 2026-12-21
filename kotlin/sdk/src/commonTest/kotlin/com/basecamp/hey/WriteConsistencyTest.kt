@@ -314,6 +314,43 @@ class WriteConsistencyTest {
     }
 
     @Test
+    fun aLaterAttemptsSigningFailureAfterALostAnswerNamesTheKey() = runTest {
+        val hey = mockHey(ok("[]", honoured), lost())
+        var signings = 0
+        val credentials = object : TokenProvider {
+            override suspend fun accessToken(): String {
+                signings += 1
+                if (signings > 2) throw HeyException.Network("issuer unreachable")
+                return "token"
+            }
+            override suspend fun refresh(): Boolean = false
+        }
+        val client = hey.client { accessToken(credentials) }
+        client.boxes.list()
+        val error = assertFailsWith<HeyException.Network> { client.habits.create(habit, RequestOptions(idempotencyKey = "key-lost")) }
+        assertEquals(2, hey.requests.size, "the resend was never signed")
+        assertEquals("key-lost", error.idempotencyKey)
+        assertFalse(error.retryable, "the create's first send may have happened")
+    }
+
+    @Test
+    fun aSigningFailureBeforeAnythingWentOutIsLeftAsItWas() = runTest {
+        val hey = mockHey()
+        val refusal = HeyException.Network("issuer unreachable")
+        val credentials = object : TokenProvider {
+            override suspend fun accessToken(): String = throw refusal
+            override suspend fun refresh(): Boolean = false
+        }
+        val error = assertFailsWith<HeyException.Network> {
+            hey.client { accessToken(credentials) }.habits.create(habit, RequestOptions(idempotencyKey = "key-unsent"))
+        }
+        assertSame(refusal, error)
+        assertTrue(error.retryable)
+        assertNull(error.idempotencyKey)
+        assertEquals(0, hey.requests.size)
+    }
+
+    @Test
     fun theProbeIsSkippedOnceTheOriginIsKnown() = runTest {
         val hey = mockHey(ok("[]"), lost())
         val client = hey.client()
