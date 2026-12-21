@@ -10,10 +10,9 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
 
 // Idempotency keys: docs/write-consistency.md "Idempotency keys".
@@ -77,9 +76,132 @@ func keyedCallOf(ctx context.Context) *keyedCall {
 }
 
 // withoutKeyedCall masks a call's state from ctx: for the probe, and for the one request
-// a refused minted key is resent as, neither of which carries a key.
+// a refused minted key is resent as, neither of which carries a key. The resend keeps the
+// call's createRecord; the probe drops it too (withoutCreate).
 func withoutKeyedCall(ctx context.Context) context.Context {
 	return context.WithValue(ctx, keyedCallKey{}, (*keyedCall)(nil))
+}
+
+// createRecord is a keyed create's one record (docs/write-consistency.md, "The key on other
+// errors"): whether a request for the create has gone out, and the key the last one
+// carried. The generated loop writes it as each of the call's requests is handed to the
+// transport (Sending); the refusal that resends the create without its key clears the key
+// (Resend). Nothing else writes it, and nothing infers a send from an attempt number. It
+// rides the call's context, the keyless resend's included, and every error the call ends
+// with is decided from it (Failed), as is a failure to read the create's answer
+// (ResponseFailed).
+type createRecord struct {
+	mu      sync.Mutex
+	wentOut bool
+	key     string
+	// sending is the request last handed to the transport, so keyedDoer knows a request
+	// of the create's own from anything else sent on a context descended from its.
+	sending *http.Request
+	// callErr is the caller's context's Err: a response's request carries the transport's
+	// own context, which the client's timeout ends too, so it cannot tell the caller's
+	// cancellation from the client's timeout.
+	callErr func() error
+}
+
+type createRecordKey struct{}
+
+func createRecordOf(ctx context.Context) *createRecord {
+	record, _ := ctx.Value(createRecordKey{}).(*createRecord)
+	return record
+}
+
+// withoutCreate masks a call's state and record from ctx, for the probe: it is not the
+// create.
+func withoutCreate(ctx context.Context) context.Context {
+	return context.WithValue(withoutKeyedCall(ctx), createRecordKey{}, (*createRecord)(nil))
+}
+
+// sent records req, going out now, under the key it carries ("" for the keyless resend).
+func (r *createRecord) sent(req *http.Request) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.wentOut, r.key, r.sending = true, idempotencyKeyOf(req.Header), req
+}
+
+// refused clears the key the server refused: the create goes on without it.
+func (r *createRecord) refused() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.key = ""
+}
+
+// carries reports whether req is the request the record last saw go out.
+func (r *createRecord) carries(req *http.Request) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.sending == req
+}
+
+// decide is err, an error the create's call ends with, as the record makes it: left as it
+// is while nothing went out; once something did, carrying the key the last request carried
+// (none after a refusal) and, as a network error, not retryable.
+func (r *createRecord) decide(err error) error {
+	r.mu.Lock()
+	wentOut, key := r.wentOut, r.key
+	r.mu.Unlock()
+	if !wentOut {
+		return err
+	}
+	return withCallKey(err, key)
+}
+
+// withCallKey is the one place an SDK error is keyed or made not retryable, and it does so
+// on a copy: a transport, a credential provider or a shared refresh may hand one error value
+// to many calls, and each call's error must carry its own key without changing what another
+// call was given. err's *Error gains key, when it carries none yet, and, as a network error,
+// is not retryable. An err with no *Error in it gains one only to carry a key, a CodeAPI
+// error whose cause it is (AsError). A bare *Error is copied; one wrapped beneath other
+// errors is copied beneath a callError, which keeps the whole chain it was found in, so
+// errors.As finds the copy and errors.Is still finds everything the original wrapped.
+func withCallKey(err error, key string) error {
+	var sdkErr *Error
+	if !errors.As(err, &sdkErr) {
+		if key == "" {
+			return err
+		}
+		keyed := AsError(err)
+		keyed.IdempotencyKey = key
+		return keyed
+	}
+	addKey := key != "" && sdkErr.IdempotencyKey == ""
+	settle := sdkErr.Code == CodeNetwork && sdkErr.Retryable
+	if !addKey && !settle {
+		return err
+	}
+	keyed := *sdkErr
+	if addKey {
+		keyed.IdempotencyKey = key
+	}
+	if settle {
+		keyed.Retryable = false
+	}
+	if direct, ok := err.(*Error); ok && direct == sdkErr { //nolint:errorlint // identity, not a walk
+		return &keyed
+	}
+	return &callError{err: err, sdk: &keyed}
+}
+
+// callError is a wrapped *Error copied for one call (withCallKey): errors.As finds the copy
+// first, and beneath it the chain the original came in, unchanged.
+type callError struct {
+	err error
+	sdk *Error
+}
+
+func (e *callError) Error() string { return e.err.Error() }
+func (e *callError) Unwrap() error { return e.err }
+
+func (e *callError) As(target any) bool {
+	if p, ok := target.(**Error); ok {
+		*p = e.sdk
+		return true
+	}
+	return false
 }
 
 // mintIdempotencyKey is a lowercase version 7 UUID (RFC 9562) as a structured-field string,
@@ -188,7 +310,8 @@ func outcomeUnknown(resp *http.Response, key string) *Error {
 }
 
 // keyedResponseError is err, the error CheckResponse made of a keyed create's response,
-// carrying the key it sent; or the outcome-unknown error its refusal maps to.
+// carrying the key it sent; or the outcome-unknown error its refusal maps to. The key
+// goes on a copy (withCallKey).
 func keyedResponseError(resp *http.Response, err error, key string) error {
 	if key == "" || err == nil {
 		return err
@@ -196,57 +319,7 @@ func keyedResponseError(resp *http.Response, err error, key string) error {
 	if unknown := outcomeUnknown(resp, key); unknown != nil {
 		return unknown
 	}
-	var sdkErr *Error
-	if errors.As(err, &sdkErr) && sdkErr.IdempotencyKey == "" {
-		sdkErr.IdempotencyKey = key
-	}
-	return err
-}
-
-// keyedTransportError is a keyed create's transport failure as the network error carrying
-// the key it sent, not retryable: a create's lost answer is not safe to send again blind,
-// only under its key to a server that honours it. The caller's own cancellation or
-// deadline, and any request that is not a keyed create, pass through as they are.
-func keyedTransportError(req *http.Request, err error, apiOrigin string) error {
-	key := sentIdempotencyKey(req)
-	if err == nil || req.Context().Err() != nil {
-		return err
-	}
-	if key == "" {
-		// The resend without a refused key carries none, but it is a create that may have
-		// happened: its network failure is not retryable either.
-		if req.Method == http.MethodPost && isKeylessCreate(req.Context()) {
-			var sdkErr *Error
-			if errors.As(err, &sdkErr) {
-				if sdkErr.Code != CodeNetwork {
-					return err
-				}
-				unretryable := *sdkErr
-				unretryable.Retryable = false
-				return &unretryable
-			}
-			mapped := networkError(err, apiOrigin)
-			mapped.Retryable = false
-			return mapped
-		}
-		return err
-	}
-	// An SDK error a transport below returned keeps its code and wrapping, but names the key,
-	// and as a network error is not retryable either.
-	var sdkErr *Error
-	if errors.As(err, &sdkErr) {
-		if sdkErr.IdempotencyKey == "" {
-			sdkErr.IdempotencyKey = key
-		}
-		if sdkErr.Code == CodeNetwork {
-			sdkErr.Retryable = false
-		}
-		return err
-	}
-	mapped := networkError(err, apiOrigin)
-	mapped.IdempotencyKey = key
-	mapped.Retryable = false
-	return mapped
+	return withCallKey(err, key)
 }
 
 // ambiguousFailure reports whether a transport failure lost an answer: the request may
@@ -308,7 +381,7 @@ func idempotencyKeyOf(h http.Header) string {
 type idempotencyGate struct{ c *Client }
 
 // BeginCall takes the caller's key, or mints one, immediately before the call's first
-// attempt.
+// attempt, and starts the call's createRecord.
 func (g idempotencyGate) BeginCall(ctx context.Context, _ string, resendable bool) context.Context {
 	call := &keyedCall{resendable: resendable}
 	if key := requestOptionsOf(ctx).IdempotencyKey; key != "" {
@@ -317,7 +390,32 @@ func (g idempotencyGate) BeginCall(ctx context.Context, _ string, resendable boo
 		call.key = mintIdempotencyKey(time.Now(), rand.Reader)
 		call.minted = true
 	}
-	return context.WithValue(ctx, keyedCallKey{}, call)
+	return context.WithValue(context.WithValue(ctx, keyedCallKey{}, call), createRecordKey{}, &createRecord{callErr: ctx.Err})
+}
+
+// Sending records req, one of the create's own requests, as gone out with the key it
+// carries, immediately before the generated loop hands it to the transport.
+func (g idempotencyGate) Sending(ctx context.Context, req *http.Request) {
+	if record := createRecordOf(ctx); record != nil {
+		record.sent(req)
+	}
+}
+
+// Failed is the create's one exit: every error its call ends with, decided from its record
+// (createRecord.decide). The caller's own cancellation passes as it is.
+func (g idempotencyGate) Failed(ctx context.Context, err error) error {
+	record := createRecordOf(ctx)
+	if record == nil || record.callerEnded(err) {
+		return err
+	}
+	return record.decide(err)
+}
+
+// callerEnded reports whether err is the caller's own cancellation or deadline: the
+// caller's context has ended, and err is what ended it.
+func (r *createRecord) callerEnded(err error) bool {
+	ended := r.callErr()
+	return ended != nil && errors.Is(err, ended)
 }
 
 // Eligible: a keyed create may be resent while its origin honours keys.
@@ -343,7 +441,7 @@ func (g idempotencyGate) Probe(ctx context.Context, _ *http.Request, err error) 
 		!ambiguousFailure(err) || !call.probed.CompareAndSwap(false, true) {
 		return
 	}
-	probeCtx := withoutKeyedCall(WithRequestOptions(ctx, RequestOptions{NoRetry: true, Freshness: FreshnessOmit}))
+	probeCtx := withoutCreate(WithRequestOptions(ctx, RequestOptions{NoRetry: true, Freshness: FreshnessOmit}))
 	probeCtx = context.WithValue(contextWithoutCache(probeCtx), probeKey{}, true)
 	if resp, probeErr := g.c.gen.GetIdentity(probeCtx); probeErr == nil && resp != nil && resp.Body != nil {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, MaxErrorBodyBytes))
@@ -354,76 +452,49 @@ func (g idempotencyGate) Probe(ctx context.Context, _ *http.Request, err error) 
 // Resend: a 400 idempotency_unsupported refusing the key the SDK minted is sent once more
 // without it, as a new request. A caller's key fails as any 400, and so does the refusal of
 // an open-world operation, which the generated loop never asks about: it is never sent
-// again.
+// again. The refusal clears the key from the call's record, which the resend keeps: it is
+// still the create, so its failure is decided like any other, keyless.
 func (g idempotencyGate) Resend(ctx context.Context, req *http.Request, resp *http.Response) (context.Context, bool) {
 	call := keyedCallOf(ctx)
 	if call == nil || !call.minted || resp.StatusCode != http.StatusBadRequest ||
 		idempotencyKeyOf(req.Header) != call.key || errorBodyCode(peekErrorBody(resp)) != refusalUnsupported {
 		return ctx, false
 	}
-	return context.WithValue(withoutKeyedCall(ctx), keylessCreateKey{}, true), true
-}
-
-// keylessCreateKey marks the context of the one request a refused minted key is resent
-// as: it carries no key, but it is still a create that may happen.
-type keylessCreateKey struct{}
-
-// isKeylessCreate reports whether ctx is that resend's.
-func isKeylessCreate(ctx context.Context) bool {
-	keyless, _ := ctx.Value(keylessCreateKey{}).(bool)
-	return keyless
-}
-
-// keyedSigningError is a create's failure to sign a later attempt, once an earlier one may
-// have reached HEY: an attempt past the first follows a send. It names the call's key and,
-// as a network error, is not retryable, since the create may have happened. A copy rather
-// than the error changed, since a provider may hand back one error value every time. A
-// first attempt's failure, or any other request's, is left as it is.
-func keyedSigningError(req *http.Request, err error) error {
-	ctx := req.Context()
-	if err == nil || req.Method != http.MethodPost || generated.AttemptFromContext(ctx) <= 1 {
-		return err
+	if record := createRecordOf(ctx); record != nil {
+		record.refused()
 	}
-	call := keyedCallOf(ctx)
-	if call == nil && !isKeylessCreate(ctx) {
+	return withoutKeyedCall(ctx), true
+}
+
+// ResponseFailed: a keyed create whose response could not be read or decoded (a body past
+// its limit or lost mid-stream, a success that does not decode) fails as the create's
+// record decides, the request plainly having gone out: carrying the key it sent, none for
+// the keyless resend a refused minted key is sent as, and not retryable as a network error.
+// An *Error keeps its type and code; the client's own timeout is the network error; any
+// other failure becomes a CodeAPI *Error, the code AsError would give it. Either carries the
+// response's status and request id, and the failure as its Cause, so errors.Is still finds
+// ErrResponseTooLarge. The caller's own cancellation passes as it is.
+func (g idempotencyGate) ResponseFailed(resp *http.Response, err error) error {
+	ctx := resp.Request.Context()
+	record := createRecordOf(ctx)
+	// The answer to the create's own POST: not one to anything else a hook or a refresh
+	// sent on a context descended from its. (resp.Request is the transport's request,
+	// which need not be the one the record saw go out.)
+	if record == nil || err == nil || resp.Request.Method != http.MethodPost || record.callerEnded(err) {
 		return err
 	}
 	var sdkErr *Error
 	if !errors.As(err, &sdkErr) {
-		return err
-	}
-	keyed := *sdkErr
-	if call != nil && keyed.IdempotencyKey == "" {
-		keyed.IdempotencyKey = call.key
-	}
-	if keyed.Code == CodeNetwork {
-		keyed.Retryable = false
-	}
-	return &keyed
-}
-
-// ResponseFailed: a keyed create whose response could not be read or decoded (a body past
-// its limit or lost mid-stream, a success that does not decode) fails with an error that
-// carries the key it sent. An *Error keeps its type and code; any other failure becomes a
-// CodeAPI *Error, the code AsError would give it, with the response's status and request
-// id, and the failure as its Cause, so errors.Is still finds ErrResponseTooLarge or the
-// caller's own cancellation. The keyless request a refused minted key is resent as sent no
-// key, and its failure passes through as it is.
-func (g idempotencyGate) ResponseFailed(resp *http.Response, err error) error {
-	key := sentIdempotencyKey(resp.Request)
-	if key == "" || err == nil {
-		return err
-	}
-	var sdkErr *Error
-	if errors.As(err, &sdkErr) {
-		if sdkErr.IdempotencyKey == "" {
-			sdkErr.IdempotencyKey = key
+		var failed *Error
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			failed = networkError(err, g.c.trustedOrigin(ctx))
+		} else {
+			failed = AsError(err)
 		}
-		return err
+		failed.HTTPStatus = resp.StatusCode
+		failed.RequestID = resp.Header.Get("X-Request-Id")
+		err = failed
 	}
-	keyed := AsError(err)
-	keyed.HTTPStatus = resp.StatusCode
-	keyed.RequestID = resp.Header.Get("X-Request-Id")
-	keyed.IdempotencyKey = key
-	return keyed
+	return record.decide(err)
 }

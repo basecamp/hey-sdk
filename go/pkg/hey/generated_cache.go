@@ -3,6 +3,7 @@ package hey
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -31,9 +32,12 @@ func (d *projectingDoer) Do(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
-// keyedDoer hands the generated client a keyed create's transport failure as the SDK's
-// network error carrying the key it sent, not retryable (keyedTransportError). Every other
-// failure passes through as projectingDoer left it.
+// keyedDoer hands the generated client a keyed create's raw transport failure, the
+// client's own timeout among them, as the SDK's network error, so the create's one exit
+// (idempotencyGate.Failed) has an *Error to decide on. It decides nothing itself: no key,
+// and the error as retryable as networkError makes it. An SDK error a transport below
+// returned, the caller's own cancellation or deadline, and any request that is not one the
+// create's record saw go out pass through as projectingDoer left them.
 type keyedDoer struct {
 	inner  generated.HttpRequestDoer
 	client *Client
@@ -41,10 +45,17 @@ type keyedDoer struct {
 
 func (d *keyedDoer) Do(req *http.Request) (*http.Response, error) {
 	resp, err := d.inner.Do(req)
-	if err != nil {
-		return resp, keyedTransportError(req, err, hopOrigin(d.client.trustedOrigin(req.Context()), req, err))
+	if err == nil || req.Context().Err() != nil {
+		return resp, err
 	}
-	return resp, nil
+	if record := createRecordOf(req.Context()); record == nil || !record.carries(req) {
+		return resp, err
+	}
+	var sdkErr *Error
+	if errors.As(err, &sdkErr) {
+		return resp, err
+	}
+	return resp, networkError(err, hopOrigin(d.client.trustedOrigin(req.Context()), req, err))
 }
 
 // cachingDoer sends the generated client's requests through the response cache the way

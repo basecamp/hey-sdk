@@ -627,7 +627,8 @@ func (c *Client) initGeneratedClient() {
 			if operationMetadataOf(req).Unsigned {
 				req.Header.Set("User-Agent", c.userAgent)
 			} else if err := c.prepareAPIRequest(ctx, req); err != nil {
-				return keyedSigningError(req, err)
+				// A keyed create's signing failure is decided where its call ends.
+				return err
 			}
 			if req.Header.Get("Content-Type") == "" {
 				req.Header.Set("Content-Type", "application/json")
@@ -701,7 +702,8 @@ func operationMetadataOf(req *http.Request) generated.OperationMetadata {
 // error singleRequest hands doRequestURL, since the resend is the SDK's own doing.
 func retryCause(retry generated.Retry, apiOrigin string) error {
 	if retry.Response == nil {
-		// A keyed create's lost answer is already the SDK's network error, key and all.
+		// A keyed create's lost answer is already the SDK's network error (keyedDoer); its
+		// key is decided where the call ends, not on a resend's announcement.
 		if sdkErr, ok := retry.Err.(*Error); ok {
 			return sdkErr
 		}
@@ -709,8 +711,10 @@ func retryCause(retry generated.Retry, apiOrigin string) error {
 	}
 	cause := CheckResponse(retry.Response)
 	if authErr, ok := cause.(*Error); ok && authErr.Code == CodeAuth {
-		authErr.Message = "Token refreshed"
-		authErr.Retryable = true
+		refreshed := *authErr
+		refreshed.Message = "Token refreshed"
+		refreshed.Retryable = true
+		return &refreshed
 	}
 	return cause
 }

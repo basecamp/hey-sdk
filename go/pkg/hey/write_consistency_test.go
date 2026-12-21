@@ -885,6 +885,55 @@ func TestKeyedCreateResponseFailureCarriesKey(t *testing.T) {
 	})
 }
 
+// The keyless resend a refused minted key is sent as, and the client's own timeout while a
+// create's answer is read, fail as the create's record decides.
+func TestKeyedCreateResponseFailureFromRecord(t *testing.T) {
+	t.Run("keyless resend's unreadable answer", func(t *testing.T) {
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			w.Header().Set("Content-Type", "application/json")
+			if n == 0 {
+				w.Header().Set("Idempotency-Key-Honored", "?1")
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(w, `{"error":"refused","code":"idempotency_unsupported"}`)
+				return
+			}
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = io.WriteString(w, `{"errors":["`+strings.Repeat("x", 4096)+`"]}`)
+		})
+		client := consistencyClient(s, WithMaxResponseBodyBytes(256))
+		_, err := client.Habits().Create(context.Background(), habit)
+		e := AsError(err)
+		if !errors.Is(err, ErrResponseTooLarge) || e.HTTPStatus != http.StatusUnprocessableEntity || e.IdempotencyKey != "" {
+			t.Fatalf("err = %#v, want ErrResponseTooLarge with status 422 and no key", err)
+		}
+		if reqs := s.recorded(); len(reqs) != 2 || reqs[1].Header.Get("Idempotency-Key") != "" {
+			t.Fatalf("requests = %d, want the keyed create and its keyless resend", len(reqs))
+		}
+	})
+	t.Run("client timeout mid-body", func(t *testing.T) {
+		release := make(chan struct{})
+		t.Cleanup(func() { close(release) })
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Length", "100")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":`)
+			w.(http.Flusher).Flush()
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		})
+		client := consistencyClient(s, WithTimeout(300*time.Millisecond))
+		ctx := WithRequestOptions(context.Background(), RequestOptions{IdempotencyKey: "key-slow"})
+		_, err := client.Habits().Create(ctx, habit)
+		e := AsError(err)
+		if e.Code != CodeNetwork || e.Retryable || e.IdempotencyKey != "key-slow" || e.HTTPStatus != http.StatusCreated {
+			t.Fatalf("err = %#v, want a network error, not retryable, under key-slow with status 201", err)
+		}
+	})
+}
+
 // GetOngoingTimeTrack's 404 is an empty answer, which maps to success: under
 // FreshnessRequire it fails not confirmed unless HEY answered it Freshness: fresh.
 func TestEmptyAnswerRequiresFresh(t *testing.T) {
@@ -1005,5 +1054,72 @@ func TestKeptDraftRedirectCarriesKey(t *testing.T) {
 	var sdkErr *Error
 	if !errors.As(err, &sdkErr) || sdkErr.KeptDraftID != 123 || sdkErr.IdempotencyKey != "key-draft" {
 		t.Fatalf("err = %+v, want the kept draft 123 under key-draft", err)
+	}
+}
+
+// A transport that hands back one SDK error value for every request, bare or wrapped, fails
+// each keyed create with an error naming that call's own key: the value is copied for each
+// call, never changed, so an earlier call's error keeps its key and the transport's value
+// keeps none. The copy still reaches everything the transport's error wrapped.
+func TestKeyedCreateSharedTransportErrorCopiedPerCall(t *testing.T) {
+	outer := errors.New("transport layer")
+	inner := errors.New("connection reset")
+	for _, tc := range []struct {
+		name string
+		wrap func(*Error) error
+	}{
+		{"bare", func(e *Error) error { return e }},
+		{"wrapped", func(e *Error) error { return fmt.Errorf("%w: %w", outer, e) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			shared := &Error{Code: CodeNetwork, Message: "lost", Retryable: true, Cause: inner}
+			returned := tc.wrap(shared)
+			failing := cycleRoundTripper(func(*http.Request) (*http.Response, error) { return nil, returned })
+			client := NewClient(&Config{BaseURL: "https://api.example.com"}, &StaticTokenProvider{Token: "t"},
+				WithTransport(failing), WithMaxRetries(0))
+			create := func(key string) error {
+				ctx := WithRequestOptions(context.Background(), RequestOptions{IdempotencyKey: key})
+				_, err := client.Habits().Create(ctx, habit)
+				return err
+			}
+			keyOf := func(err error) *Error {
+				t.Helper()
+				var sdkErr *Error
+				if !errors.As(err, &sdkErr) {
+					t.Fatalf("err = %#v, want an *Error", err)
+				}
+				return sdkErr
+			}
+
+			errA := create("key-a")
+			a := keyOf(errA)
+			var wg sync.WaitGroup
+			errs := make([]error, 4)
+			for i := range errs {
+				wg.Go(func() { errs[i] = create(fmt.Sprintf("key-b%d", i)) })
+			}
+			wg.Wait()
+
+			if a.IdempotencyKey != "key-a" || a.Retryable || a.Code != CodeNetwork {
+				t.Fatalf("first create's error after the others = %+v, want key-a, not retryable", a)
+			}
+			for i, err := range errs {
+				if b := keyOf(err); b.IdempotencyKey != fmt.Sprintf("key-b%d", i) || b.Retryable || b == a {
+					t.Fatalf("create %d's error = %+v, want its own key, not retryable", i, b)
+				}
+				if !errors.Is(err, inner) || !errors.Is(err, shared) && tc.name == "wrapped" {
+					t.Fatalf("create %d's error %v no longer reaches what the transport wrapped", i, err)
+				}
+			}
+			if !errors.Is(errA, inner) {
+				t.Fatalf("first create's error %v no longer reaches the cause", errA)
+			}
+			if tc.name == "wrapped" && !errors.Is(errA, outer) {
+				t.Fatalf("first create's error %v lost the transport's wrapper", errA)
+			}
+			if shared.IdempotencyKey != "" || !shared.Retryable {
+				t.Fatalf("the transport's error value changed: %+v", shared)
+			}
+		})
 	}
 }

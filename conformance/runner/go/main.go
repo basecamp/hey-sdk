@@ -279,7 +279,11 @@ func runTest(tc TestCase) TestResult {
 	defer server.Close()
 
 	// Create generated client pointing to mock server with auth header
-	credentials := newConformanceCredentials(tc)
+	credentials := newConformanceCredentials(tc, func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return requestCount
+	})
 	client, err := generated.NewClient(server.URL,
 		generated.WithAuthRefresher(credentials.refresh),
 		// As hey.Client wires it: a call made with NoRetry is sent once.
@@ -328,6 +332,10 @@ func runTest(tc TestCase) TestResult {
 		}
 		if _, set := tc.ConfigOverrides["baseDelayMs"]; set {
 			options = append(options, hey.WithBaseDelay(time.Duration(getInt64Param(tc.ConfigOverrides, "baseDelayMs"))*time.Millisecond))
+		}
+		// The client's own timeout bounds each request (configOverrides timeoutMs).
+		if _, set := tc.ConfigOverrides["timeoutMs"]; set {
+			options = append(options, hey.WithTimeout(time.Duration(getInt64Param(tc.ConfigOverrides, "timeoutMs"))*time.Millisecond))
 		}
 		if enabled, _ := tc.ConfigOverrides["cacheEnabled"].(bool); enabled {
 			cacheDir, tmpErr := os.MkdirTemp("", "hey-conformance-cache")
@@ -485,19 +493,32 @@ const (
 // its credentials refreshable (configOverrides.refreshableCredentials) has a 401
 // answered by swapping in the refreshed token; for any other case the refresh fails
 // and the 401 stands. Every refresh asked for is counted, whether or not it succeeds.
+// A case that sets configOverrides.signingFailsAfter to N has every signing fail, with
+// the SDK's own retryable network error, once the mock server has received N requests.
 type conformanceCredentials struct {
 	mu          sync.Mutex
 	token       string
 	refreshable bool
 	refreshes   int
+	// failsAfter is signingFailsAfter, or -1 when the case does not set it; received is
+	// how many requests the mock server has received.
+	failsAfter int
+	received   func() int
 }
 
-func newConformanceCredentials(tc TestCase) *conformanceCredentials {
+func newConformanceCredentials(tc TestCase, received func() int) *conformanceCredentials {
 	refreshable, _ := tc.ConfigOverrides["refreshableCredentials"].(bool)
-	return &conformanceCredentials{token: conformanceToken, refreshable: refreshable}
+	failsAfter := -1
+	if _, set := tc.ConfigOverrides["signingFailsAfter"]; set {
+		failsAfter = int(getInt64Param(tc.ConfigOverrides, "signingFailsAfter"))
+	}
+	return &conformanceCredentials{token: conformanceToken, refreshable: refreshable, failsAfter: failsAfter, received: received}
 }
 
 func (c *conformanceCredentials) AccessToken(context.Context) (string, error) {
+	if c.failsAfter >= 0 && c.received() >= c.failsAfter {
+		return "", hey.ErrNetwork(errors.New("conformance: signing failed"))
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.token, nil
@@ -731,9 +752,10 @@ func checkAssertion(testName string, a Assertion, s checkState) TestResult {
 				return fail(testName, "Expected error keptDraftId %d, got %d", expected, s.sdkError.KeptDraftID)
 			}
 		case "idempotencyKey":
+			// null is no key: the error carries none.
 			expected, ok := a.Expected.(string)
-			if !ok {
-				return fail(testName, "errorField.idempotencyKey: expected a string value, got %T", a.Expected)
+			if !ok && a.Expected != nil {
+				return fail(testName, "errorField.idempotencyKey: expected a string value or null, got %T", a.Expected)
 			}
 			if s.sdkError.IdempotencyKey != expected {
 				return fail(testName, "Expected error idempotencyKey %q, got %q", expected, s.sdkError.IdempotencyKey)

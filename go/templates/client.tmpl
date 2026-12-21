@@ -164,6 +164,17 @@ type ResponseFailureGate interface {
 	ResponseFailed(resp *http.Response, err error) error
 }
 
+// CallRecordGate is a RetryGate that keeps a record of a gated call's sends and decides,
+// from it, the error the call fails with. Sending is told of each request of the call
+// immediately before it is handed to the HttpRequestDoer, and of no other request: not the
+// gate's probe, nor anything a hook or the AuthRefresher sends. Failed decides every error
+// the call returns, on the context BeginCall returned, at the one point the call ends, so
+// no layer below has to decide for it.
+type CallRecordGate interface {
+	Sending(ctx context.Context, req *http.Request)
+	Failed(ctx context.Context, err error) error
+}
+
 // responseFailureKey carries a call's ResponseFailureGate on the context every attempt of
 // it is sent with, where a Parse function, which sees only the response, finds it.
 type responseFailureKey struct{}
@@ -352,14 +363,26 @@ func (c *{{ $clientTypeName }}) doWithRetry(ctx context.Context, buildRequest fu
 // the context the gate began the call with, and the call is resent under the operation's
 // retry policy while the gate finds it eligible at each decision. An open-world operation
 // (openWorldOperations) and a call SendOnce names are never eligible, and never probe; an
-// open-world operation is not resent without its key either.
-func (c *{{ $clientTypeName }}) doGatedPost(ctx context.Context, buildRequest func() (*http.Request, error), operationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+// open-world operation is not resent without its key either. A CallRecordGate hears of
+// every request of the call as it goes out, and decides every error the call ends with.
+func (c *{{ $clientTypeName }}) doGatedPost(ctx context.Context, buildRequest func() (*http.Request, error), operationId string, reqEditors ...RequestEditorFn) (_ *http.Response, err error) {
 	if c.RetryGate == nil || operationMetadata[operationId].Unsigned {
 		return c.doWithRetry(ctx, buildRequest, false, operationId, reqEditors...)
 	}
 	gate := c.RetryGate
 	resendable := !openWorldOperations[operationId] && (c.SendOnce == nil || !c.SendOnce(ctx))
 	ctx = gate.BeginCall(ctx, operationId, resendable)
+	records, _ := gate.(CallRecordGate)
+	if records != nil {
+		// The one exit: every error the call returns, from any step of any attempt, is
+		// decided here, on the context the call began with.
+		callCtx := ctx
+		defer func() {
+			if err != nil {
+				err = records.Failed(callCtx, err)
+			}
+		}()
+	}
 	if failures, ok := gate.(ResponseFailureGate); ok {
 		ctx = context.WithValue(ctx, responseFailureKey{}, failures)
 	}
@@ -386,6 +409,9 @@ func (c *{{ $clientTypeName }}) doGatedPost(ctx context.Context, buildRequest fu
 			return nil, err
 		}
 
+		if records != nil {
+			records.Sending(ctx, req)
+		}
 		resp, err := c.doer(operationId).Do(req)
 		if err != nil {
 			if c.Logger != nil {
