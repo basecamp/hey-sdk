@@ -119,8 +119,22 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
     }
 
     /**
-     * Get a prefilled forward of an entry: subject, quoted body and blank recipients.
-     * Send it with CreateMessage once the recipients are filled in.
+     * Get a prefilled forward of an entry, as HEY's own Forward builds it: a "Fwd:" subject,
+     * blank recipients, and content holding the Name Tag of the address it goes from, if any,
+     * then a "---------- Forwarded message ---------" header naming From, Date, Subject and To,
+     * the original body in a blockquote, and each of the original's top-level files as a Trix
+     * `<figure data-trix-attachment>` naming its stored blob by sgid.
+     *
+     * A forward starts a new thread of the person's own: fill in the recipients and send the
+     * content with CreateMessage, not CreateReply. CreateMessage attaches the files those
+     * figures name, the original's own rather than copies, so nothing is uploaded again; remove
+     * a figure to leave its file out, as deleting it in HEY's composer does. The sending address
+     * is picked as for a reply, the one the original came to: the prefill's sender, or its
+     * creator when it names none, is the acting_sender_id to send it as.
+     *
+     * A scoped token needs read here; a HEY that predates that declaration refuses every scoped
+     * token with insufficient_scope. Saving the forward takes write, and sending it send and
+     * read, as for any CreateMessage.
      * @param entryId The entry ID
      * @param requestOptions How this one call is sent: [RequestOptions]
      */
