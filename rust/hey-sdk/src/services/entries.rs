@@ -314,10 +314,11 @@ pub(crate) fn entry_write_redirected(
                 .and_then(std::num::NonZeroI64::new),
         );
     }
-    match response.header("x-request-id") {
+    // The write's own key goes with it, as on any other failure of a keyed create.
+    response.keyed(match response.header("x-request-id") {
         Some(request_id) => error.with_request_id(request_id),
         None => error,
-    }
+    })
 }
 
 /// Whether `response` is the redirect HEY answers a message it has just published to HEY World

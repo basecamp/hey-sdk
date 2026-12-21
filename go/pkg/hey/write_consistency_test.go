@@ -941,3 +941,69 @@ func TestKeyedCreateTransportSDKErrorCarriesKey(t *testing.T) {
 		t.Fatalf("key = %q retryable = %v, want the key and not retryable", sdkErr.IdempotencyKey, sdkErr.Retryable)
 	}
 }
+
+// signingProvider signs until its count runs out, then fails as the provider shared one
+// network error value every time.
+type signingProvider struct {
+	mu    sync.Mutex
+	left  int
+	fails *Error
+}
+
+func (p *signingProvider) AccessToken(context.Context) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.left == 0 {
+		return "", p.fails
+	}
+	p.left--
+	return "test-token", nil
+}
+
+// Once a create has gone out, a later attempt's signing failure names the key and is not
+// retryable; the provider's own error value is left as it was.
+func TestKeyedCreateLaterSigningFailureCarriesKey(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) { dropConnection(w) })
+	shared := &Error{Code: CodeNetwork, Message: "issuer unreachable", Retryable: true}
+	provider := &signingProvider{left: 1, fails: shared}
+	client := NewClient(&Config{BaseURL: s.server.URL}, provider, WithBaseDelay(time.Millisecond))
+	client.idempotency.state.Store(supportHonoured)
+	ctx := WithRequestOptions(context.Background(), RequestOptions{IdempotencyKey: "key-lost"})
+	_, err := client.Habits().Create(ctx, habit)
+	var sdkErr *Error
+	if !errors.As(err, &sdkErr) {
+		t.Fatalf("err = %v, want an *Error", err)
+	}
+	if sdkErr.IdempotencyKey != "key-lost" || sdkErr.Retryable || sdkErr.Code != CodeNetwork {
+		t.Fatalf("err = %+v, want the network error, keyed, not retryable", sdkErr)
+	}
+	if shared.IdempotencyKey != "" || !shared.Retryable {
+		t.Fatalf("the provider's error value changed: %+v", shared)
+	}
+	if n := len(s.recorded()); n != 1 {
+		t.Fatalf("requests = %d, want the one create", n)
+	}
+
+	// Before anything went out, the signing's failure is left as it was.
+	first := NewClient(&Config{BaseURL: s.server.URL}, &signingProvider{fails: shared}, WithBaseDelay(time.Millisecond))
+	_, err = first.Habits().Create(ctx, habit)
+	var unsent *Error
+	if !errors.As(err, &unsent) || unsent.IdempotencyKey != "" || !unsent.Retryable {
+		t.Fatalf("unsent create's signing failure = %+v, want it as it was", err)
+	}
+}
+
+// A send HEY kept as a draft fails with the key the create carried.
+func TestKeptDraftRedirectCarriesKey(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Location", "/messages/123/edit")
+		w.WriteHeader(http.StatusFound)
+	})
+	client := consistencyClient(s)
+	ctx := WithRequestOptions(context.Background(), RequestOptions{IdempotencyKey: "key-draft"})
+	_, err := client.Messages().Send(ctx, MessageContent{ActingSenderID: 314, Subject: "Hi", Content: "Hello", To: []string{"maria@example.com"}})
+	var sdkErr *Error
+	if !errors.As(err, &sdkErr) || sdkErr.KeptDraftID != 123 || sdkErr.IdempotencyKey != "key-draft" {
+		t.Fatalf("err = %+v, want the kept draft 123 under key-draft", err)
+	}
+}

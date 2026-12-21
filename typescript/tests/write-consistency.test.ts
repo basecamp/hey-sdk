@@ -459,6 +459,16 @@ describe("refusals and the key on errors", () => {
     expect((error as HeyError).idempotencyKey).toBeUndefined();
   });
 
+  it("a keyless resend's lost answer is not retryable and names no key", async () => {
+    const m = mock([json({ error: "x", code: "idempotency_unsupported" }, 400), lost()]);
+    const client = new HeyClient({ token: "t", fetch: m.fetch });
+    const error = await failure(create(client));
+    expect(m.requests).toHaveLength(2);
+    expect(m.requests[1]!.headers.has("Idempotency-Key")).toBe(false);
+    expect(error).toMatchObject({ code: "network", retryable: false });
+    expect((error as HeyError).idempotencyKey).toBeUndefined();
+  });
+
   it("idempotency_unsupported on an open-world create fails as any 400: it is not resent without its key", async () => {
     const send = (c: HeyClient) =>
       c.createMessage({ body: { acting_sender_id: 1, message: { subject: "s", content: "c" } } } as never);

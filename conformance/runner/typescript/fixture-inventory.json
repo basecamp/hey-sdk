@@ -651,6 +651,10 @@
       "operation": "CreateHabit"
     },
     {
+      "name": "A refused minted key's keyless resend that loses its response is not retryable",
+      "operation": "CreateHabit"
+    },
+    {
       "name": "A refused caller key is not resent",
       "operation": "CreateHabit"
     },

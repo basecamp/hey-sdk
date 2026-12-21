@@ -301,7 +301,7 @@ impl Response {
     }
 
     /// An error reading this answer, carrying the key its create went out with.
-    fn keyed(&self, error: Error) -> Error {
+    pub(crate) fn keyed(&self, error: Error) -> Error {
         match &self.idempotency_key {
             Some(key) => keyed(key, error),
             None => error,
@@ -1233,7 +1233,9 @@ impl Client {
             }
             // From here the request may reach HEY, so a deadline that ends the call answers
             // as this key's create.
-            call.sent.record(call.key.as_ref());
+            if call.creates {
+                call.sent.record(call.key.as_ref());
+            }
             let mut sending = Sending::start(
                 hooks.clone(),
                 RequestInfo {
@@ -1362,7 +1364,7 @@ impl Client {
                         );
                         hooks.on_retry(&sending.info, attempt + 1, &cause);
                         call.key = None;
-                        call.sent.record(None);
+                        call.sent.drop_key();
                         attempt += 1;
                         attempts = attempts.max(attempt);
                     } else if retryable
@@ -2032,6 +2034,7 @@ impl Client {
             (true, None) => (Some(mint_idempotency_key()), true),
         };
         Call {
+            creates,
             key,
             minted,
             open_world: operation
@@ -2157,10 +2160,7 @@ impl Client {
     /// its code and carries the key, and a network error is not retryable, since a blind
     /// resend duplicates on a server that does not honour keys.
     fn keyed_error(call: &Call<'_>, error: Error) -> Error {
-        match call.key.as_ref().and_then(|key| key.to_str().ok()) {
-            Some(key) => keyed(key, error),
-            None => error,
-        }
+        call.sent.keyed(error)
     }
 
     /// Sleeps the backoff's wait plus a little jitter, held under the longest wait the
@@ -2224,6 +2224,8 @@ struct Call<'a> {
     /// The `Idempotency-Key` the call's create goes out with; `None` for anything but a create,
     /// and once a minted key was refused.
     key: Option<HeaderValue>,
+    /// Whether the call is a create, a request for which may make what it sends.
+    creates: bool,
     /// Whether the SDK minted [`Call::key`] rather than the caller giving it.
     minted: bool,
     /// Whether the operation's effect reaches beyond HEY, so it is never resent.
@@ -2237,31 +2239,66 @@ struct Call<'a> {
 /// The `Idempotency-Key` a call's create last went out with, kept outside the work a
 /// deadline drops: past [`ClientBuilder::operation_timeout`] the work is gone, and with it
 /// the [`Call`] that knew the key, while the create it sent may have happened. Set as each
-/// attempt goes out and cleared when a refused key is dropped, so it is only ever the key
-/// of a request that may have reached HEY.
+/// attempt goes out, to no key once a refused key is dropped, so it is only ever the key
+/// of a request that may have reached HEY; and it remembers that a request went out at
+/// all, since the resend without a refused key may have created what it sent too.
 #[derive(Default)]
-struct SentKey(std::sync::Mutex<Option<HeaderValue>>);
+struct SentKey(std::sync::Mutex<Sent>);
+
+/// Whether a create's request has gone out, and the key the last one carried.
+#[derive(Default, Clone)]
+struct Sent {
+    went_out: bool,
+    key: Option<HeaderValue>,
+}
 
 impl SentKey {
     fn record(&self, key: Option<&HeaderValue>) {
         *self
             .0
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = key.cloned();
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Sent {
+            went_out: true,
+            key: key.cloned(),
+        };
+    }
+
+    /// Notes that the refused key is dropped: the resend that follows goes out without one.
+    fn drop_key(&self) {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .key = None;
+    }
+
+    fn sent(&self) -> Sent {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// A keyed create's error, once a request for it may have gone out: under the key the
+    /// last one carried ([`keyed`]); after the resend without a refused key, keyless but, as
+    /// a network error, not retryable. An error from before anything went out — a first
+    /// signing that failed — is left as it is.
+    fn keyed(&self, error: Error) -> Error {
+        let sent = self.sent();
+        match sent.key.as_ref().and_then(|key| key.to_str().ok()) {
+            Some(key) => keyed(key, error),
+            None if sent.went_out && error.code() == ErrorCode::Network => error.not_retryable(),
+            None => error,
+        }
     }
 
     /// An error the operation ended with outside the work — the deadline's — as the keyed
-    /// create's error it is, once a request under the key may have gone out. An error the
-    /// work already keyed, or one from a call that sent no key, is left as it is.
+    /// create's error it is, once a request may have gone out. An error the work already
+    /// keyed is left as it is.
     fn decorate(&self, error: Error) -> Error {
-        let sent = self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        match sent.as_ref().and_then(|key| key.to_str().ok()) {
-            Some(key) if error.idempotency_key().is_none() => keyed(key, error),
-            _ => error,
+        if error.idempotency_key().is_some() {
+            error
+        } else {
+            self.keyed(error)
         }
     }
 }

@@ -551,13 +551,22 @@ class HttpTransport implements Transport {
     const keyed = meta.method === "POST" && !meta.safe && !meta.unsigned;
     const key = keyed ? (options.idempotencyKey ?? mintIdempotencyKey()) : undefined;
     // The key the call's latest request carried, once one went out: what its errors name.
+    // Whether one went out at all: the resend without a refused key carries none, yet may
+    // have created what it sent.
     let sentKey: string | undefined;
+    let wentOut = false;
     try {
       return await this.attempts(operation, meta, url, encoded, signal, destination, stall, options, probe, key, (sent) => {
+        wentOut = true;
         sentKey = sent;
       });
     } catch (error) {
-      if (sentKey === undefined) throw error;
+      if (!keyed || !wentOut) throw error;
+      if (sentKey === undefined) {
+        // Keyless, but a network failure of a create that went out is not retryable either.
+        if (error instanceof HeyError && error.code === "network" && error.retryable) throw withIdempotencyKey(error);
+        throw error;
+      }
       if (error instanceof HeyError) throw withIdempotencyKey(error, sentKey);
       // The caller's cancellation passes as it is; the client's own timeout is a lost answer
       // like any other, and names the key it went out under.

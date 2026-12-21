@@ -882,6 +882,67 @@
     ]
   },
   {
+    "name": "A refused minted key's keyless resend that loses its response is not retryable",
+    "description": "docs/write-consistency.md, Refusals, The key on other errors. The resend without the refused key carries none, but it is a create that may have happened: its network failure carries no key and is not retryable.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      },
+      {
+        "networkError": true
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Idempotency-Key",
+        "index": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
     "name": "A refused caller key is not resent",
     "description": "docs/write-consistency.md, Refusals. The caller chose the key, so a 400 idempotency_unsupported fails as any 400.",
     "operation": "CreateHabit",

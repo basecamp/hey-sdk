@@ -1068,3 +1068,58 @@ async fn a_create_past_the_operation_timeout_fails_carrying_its_key() {
     assert!(error.is_retryable());
     assert_eq!(error.idempotency_key(), None);
 }
+
+#[tokio::test]
+async fn the_keyless_resends_lost_answer_is_not_retryable_and_names_no_key() {
+    let script = Script::new(vec![(400, vec![], UNSUPPORTED), (LOST, vec![], "")]);
+    let clock = ManualClock::new();
+    let client = client(script.clone(), &clock);
+    let error = create(&client).await.unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Network);
+    assert!(
+        !error.is_retryable(),
+        "the keyless resend may have created it"
+    );
+    assert_eq!(error.idempotency_key(), None);
+    let keys = script.keys();
+    assert_eq!(keys.len(), 2, "no probe or further resend");
+    assert!(keys[0].is_some());
+    assert_eq!(keys[1], None);
+
+    // A read's lost answer stays retryable.
+    script.push([
+        (LOST, vec![], ""),
+        (LOST, vec![], ""),
+        (LOST, vec![], ""),
+        (LOST, vec![], ""),
+    ]);
+    let error = read(&client).await.unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Network);
+    assert!(error.is_retryable());
+}
+
+struct Unreachable;
+
+#[async_trait]
+impl TokenProvider for Unreachable {
+    async fn access_token(&self) -> Result<String, Error> {
+        Err(Error::network(std::io::Error::other("issuer unreachable")))
+    }
+}
+
+#[tokio::test]
+async fn a_signing_failure_before_anything_went_out_is_left_as_it_was() {
+    let script = Script::new(vec![]);
+    let clock = ManualClock::new();
+    let client = builder(script.clone(), &clock)
+        .token_provider(Unreachable)
+        .build()
+        .unwrap()
+        .with_idempotency_key("key-unsent")
+        .unwrap();
+    let error = create(&client).await.unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Network);
+    assert!(error.is_retryable(), "nothing went out");
+    assert_eq!(error.idempotency_key(), None);
+    assert!(script.sent().is_empty());
+}

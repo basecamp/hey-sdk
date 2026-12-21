@@ -627,7 +627,7 @@ func (c *Client) initGeneratedClient() {
 			if operationMetadataOf(req).Unsigned {
 				req.Header.Set("User-Agent", c.userAgent)
 			} else if err := c.prepareAPIRequest(ctx, req); err != nil {
-				return err
+				return keyedSigningError(req, err)
 			}
 			if req.Header.Get("Content-Type") == "" {
 				req.Header.Set("Content-Type", "application/json")

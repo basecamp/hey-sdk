@@ -165,10 +165,24 @@ cannot be sent again, a failure to connect at all, the caller's cancellation or 
 key. It is never retryable, carries `idempotencyKey` and the HTTP status, and has exit code 7.
 
 **The key on other errors.** Every other error a keyed POST fails with (a network error, a
-5xx, retries spent) keeps its type and code and carries the key it sent; a keyed POST's
-network error is not retryable, since a blind resend duplicates on a server that does not
-honour keys. Swift's `HeyError` is a closed enum, so a Swift caller that needs the key passes
-its own.
+5xx, retries spent, a redirect a convenience turns into an error) keeps its type and code and
+carries the key it sent; a keyed POST's network error is not retryable, since a blind resend
+duplicates on a server that does not honour keys. Swift's `HeyError` is a closed enum, so a
+Swift caller that needs the key passes its own. The rule turns on whether a request for the
+create has gone out, not on which layer the error comes from:
+
+- **Before anything went out** (the first attempt's signing failed), the error is left as it
+  is: no key, and as retryable as it was.
+- **Once a request has gone out**, any failure that ends the call, a later attempt's signing
+  or the credential refresh a 401 earns among them, carries the key the last request carried,
+  and a network error is not retryable. This holds even where the last answer was a refusal
+  that leaves nothing unknown, such as a 401: an earlier attempt's answer may have been lost,
+  and the client does not tell the two apart.
+- **After the resend without a refused key**, the error carries no key, since the server
+  refused it, but a network error is still not retryable: that resend is a create too.
+
+An error carrying a key is the call's own: a failure many calls share, such as a credential
+refresh's, reaches each with its own key, never by changing the one they share.
 
 ## Per SDK
 

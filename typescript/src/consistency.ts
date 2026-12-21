@@ -278,8 +278,11 @@ export function mayHaveBeenSent(error: unknown): boolean {
   return true;
 }
 
-/** `error`, a keyed create's, carrying the key it sent; a network error made non-retryable. */
-export function withIdempotencyKey(error: HeyError, key: string): HeyError {
+/**
+ * `error`, a keyed create's, carrying the key it sent (none for the resend without a refused
+ * key); a network error made non-retryable.
+ */
+export function withIdempotencyKey(error: HeyError, key?: string): HeyError {
   if (error.idempotencyKey !== undefined) return error;
   return new HeyError(
     error.code,

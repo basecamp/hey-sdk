@@ -10,10 +10,13 @@ Read-your-writes tokens and idempotency keys
 unchanged, and since HEY honours no `Idempotency-Key` yet, no create is resent. Two things a
 caller can see:
 
-- **A create's lost response is no longer retryable.** Every non-idempotent POST of a
-  modelled operation now carries an `Idempotency-Key`, and an error it fails with carries
-  that key. In every SDK its network error keeps its type and code but says not retryable,
-  since a blind resend of a create duplicates it on a server that does not honour keys. Code
+- **A create's network error is no longer retryable once the create has gone out.** Every
+  non-idempotent POST of a modelled operation now carries an `Idempotency-Key`, and an error
+  it fails with carries that key. In every SDK a network error that ends such a call after
+  its first request went out (a lost response, or a later attempt's signing or credential
+  refresh failing) keeps its type and code but says not retryable, since a blind resend of a
+  create duplicates it on a server that does not honour keys. A failure before anything went
+  out is as retryable as before. Code
   that resent a create because its network error said retryable resends it under the key that
   error carries (`IdempotencyKey`, `idempotencyKey`, `idempotency_key()`), or not at all.
   Swift's `HeyError.network` keeps its shape and carries no key: pass your own

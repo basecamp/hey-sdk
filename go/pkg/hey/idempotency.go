@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
 
 // Idempotency keys: docs/write-consistency.md "Idempotency keys".
@@ -207,7 +209,26 @@ func keyedResponseError(resp *http.Response, err error, key string) error {
 // deadline, and any request that is not a keyed create, pass through as they are.
 func keyedTransportError(req *http.Request, err error, apiOrigin string) error {
 	key := sentIdempotencyKey(req)
-	if key == "" || err == nil || req.Context().Err() != nil {
+	if err == nil || req.Context().Err() != nil {
+		return err
+	}
+	if key == "" {
+		// The resend without a refused key carries none, but it is a create that may have
+		// happened: its network failure is not retryable either.
+		if req.Method == http.MethodPost && isKeylessCreate(req.Context()) {
+			var sdkErr *Error
+			if errors.As(err, &sdkErr) {
+				if sdkErr.Code != CodeNetwork {
+					return err
+				}
+				unretryable := *sdkErr
+				unretryable.Retryable = false
+				return &unretryable
+			}
+			mapped := networkError(err, apiOrigin)
+			mapped.Retryable = false
+			return mapped
+		}
 		return err
 	}
 	// An SDK error a transport below returned keeps its code and wrapping, but names the key,
@@ -340,7 +361,45 @@ func (g idempotencyGate) Resend(ctx context.Context, req *http.Request, resp *ht
 		idempotencyKeyOf(req.Header) != call.key || errorBodyCode(peekErrorBody(resp)) != refusalUnsupported {
 		return ctx, false
 	}
-	return withoutKeyedCall(ctx), true
+	return context.WithValue(withoutKeyedCall(ctx), keylessCreateKey{}, true), true
+}
+
+// keylessCreateKey marks the context of the one request a refused minted key is resent
+// as: it carries no key, but it is still a create that may happen.
+type keylessCreateKey struct{}
+
+// isKeylessCreate reports whether ctx is that resend's.
+func isKeylessCreate(ctx context.Context) bool {
+	keyless, _ := ctx.Value(keylessCreateKey{}).(bool)
+	return keyless
+}
+
+// keyedSigningError is a create's failure to sign a later attempt, once an earlier one may
+// have reached HEY: an attempt past the first follows a send. It names the call's key and,
+// as a network error, is not retryable, since the create may have happened. A copy rather
+// than the error changed, since a provider may hand back one error value every time. A
+// first attempt's failure, or any other request's, is left as it is.
+func keyedSigningError(req *http.Request, err error) error {
+	ctx := req.Context()
+	if err == nil || req.Method != http.MethodPost || generated.AttemptFromContext(ctx) <= 1 {
+		return err
+	}
+	call := keyedCallOf(ctx)
+	if call == nil && !isKeylessCreate(ctx) {
+		return err
+	}
+	var sdkErr *Error
+	if !errors.As(err, &sdkErr) {
+		return err
+	}
+	keyed := *sdkErr
+	if call != nil && keyed.IdempotencyKey == "" {
+		keyed.IdempotencyKey = call.key
+	}
+	if keyed.Code == CodeNetwork {
+		keyed.Retryable = false
+	}
+	return &keyed
 }
 
 // ResponseFailed: a keyed create whose response could not be read or decoded (a body past

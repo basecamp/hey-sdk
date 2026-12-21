@@ -214,3 +214,31 @@ async fn download_original_timed_out_after_bytes_were_written_is_final_for_the_h
     assert!(!error.is_retryable());
     assert_eq!(*endings.0.lock().unwrap(), [Err((error.code(), false))]);
 }
+
+/// A send HEY kept as a draft fails naming the draft and the key the create went out with.
+#[tokio::test]
+async fn a_send_kept_as_a_draft_carries_the_key_it_went_out_with() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/messages.json"))
+        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/messages/77/edit"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let keyed = client(&server).with_idempotency_key("key-draft").unwrap();
+
+    let error = keyed
+        .messages()
+        .send(&hey_sdk::services::messages::MessageContent {
+            subject: "Lunch".into(),
+            content: "Noon?".into(),
+            to: vec!["maria@example.com".into()],
+            acting_sender_id: Some(314),
+            ..Default::default()
+        })
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.kept_draft_id(), Some(77));
+    assert_eq!(error.idempotency_key(), Some("key-draft"));
+}
