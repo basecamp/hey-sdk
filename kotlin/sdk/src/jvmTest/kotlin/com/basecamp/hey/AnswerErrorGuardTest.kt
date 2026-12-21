@@ -56,7 +56,7 @@ class AnswerErrorGuardTest {
             val definesKeyed = line.contains("error.keyedCopy(idempotencyKey")
             listOfNotNull(
                 "constructs an error outside answerError".takeIf { construction && !sanctioned },
-                "names a request id answerError did not hand it".takeIf { Regex("""requestId\s*=\s*(?!requestId\b)""").containsMatchIn(line) },
+                "names a request id answerError did not hand it".takeIf { Regex("""requestId\s*=(?!\s*requestId\b)""").containsMatchIn(line) },
                 "reads the request id header".takeIf { Regex("(?i)x-request-id").containsMatchIn(line) && !definesAnswerError },
                 "keys an error by hand".takeIf { (Regex("""idempotencyKey\s*=\s*idempotencyKey""").containsMatchIn(line) && !definesAnswerError) || (line.contains("keyedCopy(") && !definesKeyed) },
             ).map { "${file.path}:${index + 1}: $it" }
