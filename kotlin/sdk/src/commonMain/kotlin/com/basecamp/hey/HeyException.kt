@@ -75,16 +75,17 @@ sealed class HeyException(
      * fields, naming [key] (when this names none), and not retryable when it is a network
      * error, since the create may have happened. A copy rather than this error changed, since
      * a failure such as a credential refresh's is one instance that every call waiting on it
-     * gets, and each of those calls sent its own key, or none.
+     * gets, and each of those calls sent its own key, or none. With [unretryable] false a
+     * network error keeps the retryability it had.
      */
-    internal fun keyedCopy(key: String?): HeyException {
+    internal fun keyedCopy(key: String?, unretryable: Boolean = true): HeyException {
         val copy = when (this) {
             is Auth -> Auth(message.orEmpty(), hint, requestId, body, cause)
             is SudoRequired -> SudoRequired(message.orEmpty(), hint, requestId, body)
             is Forbidden -> Forbidden(message.orEmpty(), hint, requestId, body)
             is NotFound -> NotFound(message.orEmpty(), hint, requestId, body)
             is RateLimit -> RateLimit(retryAfterSeconds, message.orEmpty(), hint, requestId, body)
-            is Network -> Network(message.orEmpty(), hint, cause, retryable = false)
+            is Network -> Network(message.orEmpty(), hint, cause, retryable = retryable && !unretryable)
             is Api -> Api(message.orEmpty(), httpStatus, hint, retryable, requestId, body, cause).also { it.keptDraftId = keptDraftId }
             is Validation -> Validation(message.orEmpty(), hint, httpStatus ?: 422, requestId, body)
             is Conflict -> Conflict(message.orEmpty(), hint, requestId, body)

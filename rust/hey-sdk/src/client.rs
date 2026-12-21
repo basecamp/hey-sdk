@@ -2220,6 +2220,7 @@ impl Drop for Running<'_> {
 }
 
 /// What one call carries across its attempts for write consistency.
+#[allow(clippy::struct_excessive_bools)] // independent facts about the call, not a state machine
 struct Call<'a> {
     /// The `Idempotency-Key` the call's create goes out with; `None` for anything but a create,
     /// and once a minted key was refused.

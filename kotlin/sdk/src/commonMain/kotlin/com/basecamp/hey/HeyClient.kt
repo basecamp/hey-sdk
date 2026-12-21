@@ -714,14 +714,16 @@ class HeyClient internal constructor(
      * will not decode, or a composite's error read off the create's answer, fails a create that
      * may have happened, and the key is what lets the caller resend it safely. The key goes
      * out on a copy ([HeyException.keyedCopy]), since the failure may be one instance other
-     * calls get too: a credential refresh's, met by a composite's read-back.
+     * calls get too: a credential refresh's, met by a composite's read-back. The copy keeps
+     * the failure's retryability, which the request that failed already decided: a later
+     * step's own request, such as an upload's storage PUT, is not the create.
      */
     private suspend fun <T> carryingKey(operation: Operation, block: suspend () -> T): T =
         try {
             block()
         } catch (error: HeyException) {
             val key = operation.sentKey
-            throw if (error.idempotencyKey == null && key != null) error.keyedCopy(key) else error
+            throw if (error.idempotencyKey == null && key != null) error.keyedCopy(key, unretryable = false) else error
         }
 
     /** What the hooks are told an operation or request failed with: a cancellation is named as one. */
