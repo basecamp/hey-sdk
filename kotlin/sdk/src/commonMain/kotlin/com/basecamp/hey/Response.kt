@@ -27,13 +27,23 @@ class Response internal constructor(
      * empty [body] and the read failure here — a caller told it failed would send it again.
      * A GET whose body cannot be read, and a modelled operation, still fail as before.
      */
-    val bodyError: HeyException? = null,
+    bodyError: HeyException? = null,
     /**
      * The `Idempotency-Key` the keyed create this answers went out with, as the call's record
      * had it when the answer came in; null for anything but a keyed create's answer.
      */
     internal val idempotencyKey: String? = null,
 ) {
+    /**
+     * Why the body is missing from a success: HEY answered a raw POST, PUT, PATCH or DELETE
+     * ([HeyClient.request]) with a 2xx, and its body was then lost mid-read or ran past the
+     * response body limit. The write took effect, so the call is the success it was, with an
+     * empty [body] and the read failure here — a caller told it failed would send it again.
+     * A GET whose body cannot be read, and a modelled operation, still fail as before. It
+     * carries the answer's key like every error made of an answer ([keyed]).
+     */
+    val bodyError: HeyException? = bodyError?.let(::keyed)
+
     /** One header's value, when HEY sent it. */
     fun header(name: String): String? = headers[name]
 
@@ -49,9 +59,7 @@ class Response internal constructor(
      */
     fun <T> json(deserializer: DeserializationStrategy<T>): T {
         bodyError?.let { throw it }
-        if (body.isEmpty()) {
-            throw HeyException.Api("empty response body", httpStatus = status, requestId = header("X-Request-Id"), retryable = false)
-        }
+        if (body.isEmpty()) throw refusal("empty response body")
         return try {
             heyJson.decodeFromString(deserializer, text())
         } catch (error: SerializationException) {
@@ -68,13 +76,7 @@ class Response internal constructor(
      * nor the exception that carried it is kept.
      */
     private fun undecodable(error: Exception): HeyException.Api =
-        HeyException.Api(
-            "unexpected JSON in the response",
-            httpStatus = status,
-            hint = decodeHint(error.message),
-            retryable = false,
-            requestId = header("X-Request-Id"),
-        )
+        answerError { status, requestId -> HeyException.Api("unexpected JSON in the response", httpStatus = status, hint = decodeHint(error.message), retryable = false, requestId = requestId) }
 
     /** Decodes the body as [T]. */
     inline fun <reified T> json(): T = json(serializer<T>())
@@ -86,10 +88,15 @@ class Response internal constructor(
      * the create went out with ([idempotencyKey]). The key is the call's, recorded on the
      * answer, so it does not depend on where in the call the error is built
      * (docs/write-consistency.md, "The key on other errors"). Only this file reads an answer's
-     * request id: `AnswerErrorGuardTest` holds the services to it.
+     * request id, and every error this file makes goes through here or [keyed]:
+     * `AnswerErrorGuardTest` holds the services and this file to it.
      */
     internal fun <E : HeyException> answerError(build: (status: Int, requestId: String?) -> E): E =
         build(status, header("X-Request-Id")).also { if (it.idempotencyKey == null) it.idempotencyKey = idempotencyKey }
+
+    /** [error], made elsewhere of this answer, with this answer's key when it has none: a copy, so the error itself is left as it was. */
+    private fun keyed(error: HeyException): HeyException =
+        if (idempotencyKey != null && error.idempotencyKey == null) error.keyedCopy(idempotencyKey, unretryable = false) else error
 
     /** [answerError] for a [HeyException.Api] with this answer's status and [message], not retryable. */
     internal fun refusal(message: String): HeyException.Api =

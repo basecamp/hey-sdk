@@ -10,6 +10,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.time.Duration
@@ -27,24 +28,27 @@ import kotlinx.coroutines.test.runTest
 class CreateRecordPerCallTest {
     @Test
     fun twoSendsOfOneOperationEachAnswerUnderTheirOwnKey() = runTest {
-        // The first call's request is held until the second call's is in, so the second call
-        // starts and sends while the first is out. The first is then refused as outcome
-        // unknown, which names the key its own request carried.
-        val secondIn = CompletableDeferred<Unit>()
+        // Whichever request reaches HEY first is held until the other is in, then refused as
+        // outcome unknown; the other is created. The two may arrive in either order, so each
+        // outcome is matched to the request it answers by key, not by which call went first.
+        val bothIn = CompletableDeferred<Unit>()
         val lock = SynchronizedObject()
         var arrivals = 0
         val sent = mutableListOf<String>()
+        var refusedKey: String? = null
         val engine = MockEngine { request ->
+            val key = request.headers["Idempotency-Key"].orEmpty()
             val arrival = synchronized(lock) {
                 arrivals += 1
-                sent += request.headers["Idempotency-Key"].orEmpty()
+                sent += key
+                if (arrivals == 1) refusedKey = key
                 arrivals
             }
             if (arrival == 1) {
-                secondIn.await()
+                bothIn.await()
                 respond("""{"code":"idempotency_key_expired","error":"key expired"}""", HttpStatusCode.Gone, headersOf(HttpHeaders.ContentType, "application/json"))
             } else {
-                secondIn.complete(Unit)
+                bothIn.complete(Unit)
                 respond("""{"id":789}""", HttpStatusCode.Created, headersOf(HttpHeaders.ContentType, "application/json"))
             }
         }
@@ -56,15 +60,36 @@ class CreateRecordPerCallTest {
         }
         val operation = client.operation(Routes.CREATE_HABIT, emptyList())
         operation.json(HabitRequestContent(calendarHabit = HabitPayload(name = "Morning run")))
-        val first = async { runCatching { client.execute(operation) } }
-        val second = async { client.execute(operation) }
-        val answered = second.await()
-        val refused = assertNotNull(first.await().exceptionOrNull() as? OutcomeUnknownException, "${first.await()}")
+        val outcomes = listOf(
+            async { runCatching { client.execute(operation) } },
+            async { runCatching { client.execute(operation) } },
+        ).map { it.await() }
         val keys = synchronized(lock) { sent.toList() }
         assertEquals(2, keys.size, "each call sends its create once: $keys")
         assertNotEquals(keys[0], keys[1], "each call mints its own key")
-        assertEquals(keys[0], refused.idempotencyKey, "the first call is refused under the key its request carried")
-        assertEquals(keys[1], answered.idempotencyKey, "the second call's answer carries its own key")
+        val refused = outcomes.mapNotNull { it.exceptionOrNull() }.map { assertNotNull(it as? OutcomeUnknownException, "$it") }.single()
+        val answered = outcomes.mapNotNull { it.getOrNull() }.single()
+        val createdKey = keys.single { it != refusedKey }
+        assertEquals(refusedKey, refused.idempotencyKey, "the refused call names the key its own request carried")
+        assertEquals(createdKey, answered.idempotencyKey, "the created call's answer carries its own key")
+    }
+
+    /**
+     * A body the caller decodes after [HeyClient.execute] has returned is outside the call, and
+     * its error still names the create's key: an empty body and one that will not decode alike.
+     */
+    @Test
+    fun aKeyedCreatesUndecodableAnswerCarriesItsKey() = runTest {
+        for (body in listOf("", "{not json")) {
+            val hey = mockHey(status(201, body))
+            val client = hey.client()
+            val operation = client.operation(Routes.CREATE_HABIT, emptyList())
+            operation.json(HabitRequestContent(calendarHabit = HabitPayload(name = "Morning run")))
+            val response = client.execute(operation)
+            val key = assertNotNull(hey.requests.single().header("Idempotency-Key"))
+            val error = assertFailsWith<HeyException.Api>(body) { response.json<HabitPayload>() }
+            assertEquals(key, error.idempotencyKey, "body \"$body\"")
+        }
     }
 
     /**
