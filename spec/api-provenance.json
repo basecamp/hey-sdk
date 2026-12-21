@@ -1,6 +1,6 @@
 {
   "source": "haystack",
-  "sha": "19c75117e533e69b7b79485800dd5bf03452c1be",
-  "date": "2026-12-19",
-  "notes": "Pinned from the haystack attachment-pages branch before it merged; re-pin from master after it does. Update with: make provenance-sync"
+  "sha": "6547ec01c2501f0093f2213bc93bf81c12facfbf",
+  "date": "2026-12-21",
+  "notes": "Pinned from haystack master. Update with: make provenance-sync"
 }

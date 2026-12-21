@@ -139,7 +139,7 @@ enum TimeFormat {
 @httpBearerAuth
 @heyAccountScope(query: "filtered_account_id")
 service HEY {
-    version: "2026-12-19"
+    version: "2026-12-21"
     operations: [
         // Identity (4 MVP)
         GetIdentity

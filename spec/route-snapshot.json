@@ -1440,6 +1440,10 @@
     "path": "/calendar/events/{event_id}/occurrences/{occurrence_id}/move"
   },
   {
+    "method": "POST",
+    "path": "/calendar/events/{event_id}/occurrences/{occurrence_id}/outbound_replies"
+  },
+  {
     "method": "DELETE",
     "path": "/calendar/events/{event_id}/occurrences/{occurrence}"
   },
@@ -4924,10 +4928,6 @@
     "path": "/postings/trash"
   },
   {
-    "method": "GET",
-    "path": "/postings/trash/new"
-  },
-  {
     "method": "POST",
     "path": "/postings/unseen"
   },
@@ -6014,10 +6014,6 @@
   {
     "method": "POST",
     "path": "/topics/{topic_id}/removal"
-  },
-  {
-    "method": "GET",
-    "path": "/topics/{topic_id}/removal/new"
   },
   {
     "method": "GET",
