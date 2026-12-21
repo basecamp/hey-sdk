@@ -168,8 +168,14 @@ key. It is never retryable, carries `idempotencyKey` and the HTTP status, and ha
 5xx, retries spent, a redirect a convenience turns into an error) keeps its type and code and
 carries the key it sent; a keyed POST's network error is not retryable, since a blind resend
 duplicates on a server that does not honour keys. Swift's `HeyError` is a closed enum, so a
-Swift caller that needs the key passes its own. The rule turns on whether a request for the
-create has gone out, not on which layer the error comes from:
+Swift caller that needs the key passes its own.
+
+Each SDK decides this in one place, the point where the create's call ends, from one record
+the call keeps: whether a request for the create has gone out, and the key the last one
+carried. The record is written as each request is handed to the transport (a request whose
+connection then fails has gone out, as far as the record knows), and its key is cleared when
+the server refuses the key and the create is resent without it. Nothing else writes it, and
+no layer below decides on its own. From the record:
 
 - **Before anything went out** (the first attempt's signing failed), the error is left as it
   is: no key, and as retryable as it was.
@@ -178,11 +184,19 @@ create has gone out, not on which layer the error comes from:
   and a network error is not retryable. This holds even where the last answer was a refusal
   that leaves nothing unknown, such as a 401: an earlier attempt's answer may have been lost,
   and the client does not tell the two apart.
-- **After the resend without a refused key**, the error carries no key, since the server
-  refused it, but a network error is still not retryable: that resend is a create too.
+- **Once the server has refused the key**, the error carries no key, whether or not the
+  resend without it went out, but a network error is still not retryable: that resend is a
+  create too, and the request before it went out. The client's own timeout is a network
+  error here as anywhere.
 
-An error carrying a key is the call's own: a failure many calls share, such as a credential
-refresh's, reaches each with its own key, never by changing the one they share.
+This covers the create's own requests. A composite's later step, such as the storage PUT of
+an upload, is a request of its own: its failure keeps the retryability its own request gave
+it, whatever the create's record says.
+
+The SDK's error is copied, never changed in place: a transport, a credential provider or a
+refresh many calls share may hand back one error value every time, and each call's error
+carries that call's own key without changing what another call was given. The caller's own
+cancellation passes as it is.
 
 ## Per SDK
 
@@ -217,6 +231,13 @@ all five runners. They use these harness features, beyond the older fixtures':
   carry the header exactly once, and whether the two values are equal).
 - `errorCode` `not_confirmed` and `outcome_unknown`, which a runner maps from its SDK's error
   type where the code is `api_error`; `errorField` paths `idempotencyKey` and `freshness`.
+- `configOverrides.signingFailsAfter` (a count): once the mock server has received that many
+  requests, the runner's credentials fail every later signing with the SDK's own retryable
+  network error. `0` fails the first. It counts requests, not credential reads, since SDKs
+  read credentials a different number of times.
+- `configOverrides.timeoutMs`: the client's own per-request timeout, which with a response's
+  `delay` makes the client give up on an answer.
+- `errorField` `idempotencyKey` with `expected: null`: the error carries no key.
 
 The harness runs one call at a time, so overlapping writes, a walk's pages, the cap of 4,
 the 2,048-byte cap, the UUIDv7 layout against an injected clock, and an off-origin response

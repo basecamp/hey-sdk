@@ -1182,7 +1182,7 @@
       ]
     },
     "requestOptions": {
-      "idempotencyKey": "café"
+      "idempotencyKey": "caf\u00e9"
     },
     "mockResponses": [
       {
@@ -1509,6 +1509,260 @@
     "tags": [
       "idempotency-key",
       "request-options"
+    ]
+  },
+  {
+    "name": "A first attempt whose signing fails is left as it was",
+    "description": "docs/write-consistency.md, The key on other errors. Nothing went out, so the signing failure is the create's error unchanged: no key, and as retryable as the credentials made it.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "configOverrides": {
+      "signingFailsAfter": 0
+    },
+    "mockResponses": [],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 0
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": true
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": null
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A later attempt whose signing fails after a lost answer carries the key and is not retryable",
+    "description": "docs/write-consistency.md, The key on other errors. The first attempt went out and lost its answer on an honoured origin; signing the resend fails before it goes out. The create may have happened, so the error names the key the first attempt carried and is not retryable.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "key-presend"
+    },
+    "configOverrides": {
+      "signingFailsAfter": 2
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "networkError": true
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Idempotency-Key",
+        "expected": "key-presend",
+        "index": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": "key-presend"
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A refused minted key's keyless resend whose signing fails is not retryable and carries no key",
+    "description": "docs/write-consistency.md, Refusals, The key on other errors. The keyed request went out and its key was refused, so the key is dropped; signing the keyless resend then fails before it goes out. A request for the create already went out, so the network error is not retryable, and it names no key, since the server refused the one it had.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "configOverrides": {
+      "signingFailsAfter": 1
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": null
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A refused minted key's keyless resend that times out is not retryable and carries no key",
+    "description": "docs/write-consistency.md, Refusals, The key on other errors. The client's own timeout ends the keyless resend: a lost answer like any other, so a network error that is not retryable, and keyless, since the server refused the key.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "configOverrides": {
+      "timeoutMs": 300
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      },
+      {
+        "status": 201,
+        "delay": 3000,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Idempotency-Key",
+        "index": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": null
+      }
+    ],
+    "tags": [
+      "idempotency-key"
     ]
   }
 ]
