@@ -4,9 +4,12 @@ import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.HabitPayload
 import com.basecamp.hey.generated.models.HabitRequestContent
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.time.Duration
@@ -15,50 +18,53 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
-import kotlinx.io.IOException
 
 /**
  * What a create's call has sent is kept per call, never on the [Operation]: one built
- * operation sent from two coroutines at once fails each call under the key its own request
- * carried (docs/write-consistency.md, "The key on other errors").
+ * operation sent from two coroutines at once is refused under the key its own request
+ * carried, and each answer names its own (docs/write-consistency.md, "The key on other errors").
  */
 class CreateRecordPerCallTest {
     @Test
-    fun twoSendsOfOneOperationEachFailUnderTheirOwnKey() = runTest {
-        // The first call's signing waits until the second call's create is out, so the second
-        // call starts while the first is between its start and its request.
-        val secondOut = CompletableDeferred<Unit>()
+    fun twoSendsOfOneOperationEachAnswerUnderTheirOwnKey() = runTest {
+        // The first call's request is held until the second call's is in, so the second call
+        // starts and sends while the first is out. The first is then refused as outcome
+        // unknown, which names the key its own request carried.
+        val secondIn = CompletableDeferred<Unit>()
         val lock = SynchronizedObject()
-        var signings = 0
+        var arrivals = 0
         val sent = mutableListOf<String>()
-        val credentials = object : TokenProvider {
-            override suspend fun accessToken(): String {
-                val signing = synchronized(lock) { signings += 1; signings }
-                if (signing == 1) secondOut.await()
-                return "t"
+        val engine = MockEngine { request ->
+            val arrival = synchronized(lock) {
+                arrivals += 1
+                sent += request.headers["Idempotency-Key"].orEmpty()
+                arrivals
+            }
+            if (arrival == 1) {
+                secondIn.await()
+                respond("""{"code":"idempotency_key_expired","error":"key expired"}""", HttpStatusCode.Gone, headersOf(HttpHeaders.ContentType, "application/json"))
+            } else {
+                secondIn.complete(Unit)
+                respond("""{"id":789}""", HttpStatusCode.Created, headersOf(HttpHeaders.ContentType, "application/json"))
             }
         }
-        val engine = MockEngine { request ->
-            request.headers["Idempotency-Key"]?.let { key -> synchronized(lock) { sent += key } }
-            secondOut.complete(Unit)
-            throw IOException("connection reset")
-        }
         val client = HeyClient {
-            accessToken(credentials)
+            accessToken("t")
             this.engine = engine
             timeout = Duration.INFINITE
             maxRetryJitter = Duration.ZERO
         }
         val operation = client.operation(Routes.CREATE_HABIT, emptyList())
         operation.json(HabitRequestContent(calendarHabit = HabitPayload(name = "Morning run")))
-        val first = async { runCatching { client.execute(operation) }.exceptionOrNull() }
-        val second = async { runCatching { client.execute(operation) }.exceptionOrNull() }
-        val errors = listOf(first.await(), second.await()).map { assertNotNull(it as? HeyException.Network, "$it") }
+        val first = async { runCatching { client.execute(operation) } }
+        val second = async { client.execute(operation) }
+        val answered = second.await()
+        val refused = assertNotNull(first.await().exceptionOrNull() as? OutcomeUnknownException, "${first.await()}")
         val keys = synchronized(lock) { sent.toList() }
         assertEquals(2, keys.size, "each call sends its create once: $keys")
         assertNotEquals(keys[0], keys[1], "each call mints its own key")
-        assertEquals(keys.toSet(), errors.map { it.idempotencyKey }.toSet(), "each call fails under the key its request carried")
-        for (error in errors) assertFalse(error.retryable, "a create that may have happened is not retryable")
+        assertEquals(keys[0], refused.idempotencyKey, "the first call is refused under the key its request carried")
+        assertEquals(keys[1], answered.idempotencyKey, "the second call's answer carries its own key")
     }
 
     /**

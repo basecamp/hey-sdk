@@ -678,7 +678,7 @@ class HeyClient internal constructor(
      */
     private suspend fun <T> ended(operation: Operation, block: suspend (CreateRecord) -> T): T {
         // The composite's record when this is its create ([carryingKey]), else this call's own.
-        val record = currentCoroutineContext()[CreateRecord]?.takeIf { it.operation === operation } ?: CreateRecord(operation)
+        val record = currentCoroutineContext()[CreateRecord.InContext]?.record?.takeIf { it.operation === operation } ?: CreateRecord(operation)
         return try {
             block(record)
         } catch (error: Throwable) {
@@ -738,8 +738,11 @@ class HeyClient internal constructor(
      */
     private suspend fun <T> carryingKey(operation: Operation, block: suspend () -> T): T {
         val record = CreateRecord(operation)
+        // What the block ends with leaves the context as a value and is thrown out here, so the
+        // caller gets the very exception thrown, not the copy a coroutine boundary may make.
+        val ended = withContext(CreateRecord.InContext(record)) { runCatching { block() } }
         return try {
-            withContext(record) { block() }
+            ended.getOrThrow()
         } catch (error: HeyException) {
             val key = record.key
             throw if (record.wentOut && error.idempotencyKey == null && key != null) error.keyedCopy(key, unretryable = false) else error

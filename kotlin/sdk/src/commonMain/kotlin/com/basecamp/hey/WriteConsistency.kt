@@ -317,8 +317,11 @@ internal class KeyedCall(
  * create's send inside it writes that record and the composite reads it after; any other send
  * makes its own.
  */
-internal class CreateRecord(internal val operation: Operation?) : AbstractCoroutineContextElement(CreateRecord) {
-    companion object Key : CoroutineContext.Key<CreateRecord>
+internal class CreateRecord(internal val operation: Operation?) {
+    /** A composite's record in the coroutine context, for its create's send to write ([HeyClient.carryingKey]). */
+    class InContext(val record: CreateRecord) : AbstractCoroutineContextElement(InContext) {
+        companion object Key : CoroutineContext.Key<InContext>
+    }
 
     /** Whether a request for the create has been handed to the transport. */
     var wentOut: Boolean = false
