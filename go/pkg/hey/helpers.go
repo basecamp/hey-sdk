@@ -50,6 +50,43 @@ func CheckResponse(resp *http.Response) error {
 	return err
 }
 
+// answerError is the one way a convenience makes an error of a response it reads itself, in
+// place of CheckResponse: a redirect it takes as a refusal, a 409 it words, a status that
+// acknowledges nothing. e is the error it built, fresh for this call. It gains the request id
+// HEY answered with and, when resp answers a keyed create, the Idempotency-Key that request
+// carried, read off resp.Request as CheckResponse reads it, so the key does not depend on
+// where in the call the error is built (docs/write-consistency.md, "The key on other
+// errors"). A keyed create's refusal that leaves the outcome unknown is that error instead
+// (outcomeUnknown). Only the core reads a response's request id or a request's key, which
+// TestOnlyAnswerErrorKeysAResponse holds every other file of the package to.
+func answerError(resp *http.Response, e *Error) *Error {
+	if resp == nil {
+		return e
+	}
+	key := sentIdempotencyKey(resp.Request)
+	if key != "" {
+		if unknown := outcomeUnknown(resp, key); unknown != nil {
+			return unknown
+		}
+	}
+	if e.RequestID == "" {
+		e.RequestID = resp.Header.Get("X-Request-Id")
+	}
+	if e.IdempotencyKey == "" {
+		e.IdempotencyKey = key
+	}
+	return e
+}
+
+// formAnswerError is answerError for a browser form's answer (submitForm, submitMultipart),
+// which carries no key: e gains the request id HEY answered with.
+func formAnswerError(resp *FormResponse, e *Error) *Error {
+	if resp != nil && e.RequestID == "" {
+		e.RequestID = resp.RequestID
+	}
+	return e
+}
+
 // checkResponse is CheckResponse's conversion of a response by its status and body alone.
 func checkResponse(resp *http.Response) error {
 	if resp != nil && !answeredByHEY(resp) {

@@ -364,14 +364,8 @@ func checkConflict(resp *http.Response) error {
 	if resp == nil || resp.StatusCode != http.StatusConflict || !answeredByHEY(resp) {
 		return CheckResponse(resp)
 	}
-	// A keyed create's 409 may refuse the key rather than the write.
-	key := sentIdempotencyKey(resp.Request)
-	if unknown := outcomeUnknown(resp, key); key != "" && unknown != nil {
-		return unknown
-	}
-	e := conflictError(resp)
-	e.IdempotencyKey = key
-	return e
+	// A keyed create's 409 may refuse the key rather than the write (answerError).
+	return conflictError(resp)
 }
 
 // conflictError is HEY's 409 as CodeConflict, carrying the {"error": ...} it came with.
@@ -385,7 +379,5 @@ func conflictError(resp *http.Response) *Error {
 		// A 409 without HEY's sentence still says why it failed.
 		msg = "HEY refused this for the state it found"
 	}
-	e := ErrConflict(msg)
-	e.RequestID = resp.Header.Get("X-Request-Id")
-	return e
+	return answerError(resp, ErrConflict(msg))
 }

@@ -618,9 +618,7 @@ func (s *CalendarEventsService) Reply(ctx context.Context, eventID int64, reply 
 			if isFamilyReactivation(location) {
 				message = "the account is inactive until its family organizer reactivates it, so no reply was sent"
 			}
-			e := ErrAPI(resp.StatusCode, message)
-			e.RequestID = resp.Header.Get("X-Request-Id")
-			return e
+			return answerError(resp, ErrAPI(resp.StatusCode, message))
 		}
 		parsed, perr := generated.ParseReplyToCalendarEventResponse(resp)
 		if perr != nil {

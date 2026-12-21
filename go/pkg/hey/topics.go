@@ -66,18 +66,14 @@ func (s *TopicsService) Rename(ctx context.Context, topicID int64, name string) 
 		// RenameTopic follows no redirect: HEY answers a topic merged into another with a
 		// redirect to the one it was merged into, and renames nothing.
 		if isRedirectStatus(resp.HTTPResponse) {
-			err := ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY did not rename topic %d: it answered with a redirect, as it does for a topic merged into another", topicID))
-			err.RequestID = resp.HTTPResponse.Header.Get("X-Request-Id")
-			return err
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY did not rename topic %d: it answered with a redirect, as it does for a topic merged into another", topicID)))
 		}
 		if err := CheckResponse(resp.HTTPResponse); err != nil {
 			return err
 		}
 		// Anything but the 204 is no acknowledgement that the name was changed.
 		if resp.StatusCode() != http.StatusNoContent {
-			err := ErrAPI(resp.StatusCode(), "topic rename was not acknowledged (expected HTTP 204)")
-			err.RequestID = resp.HTTPResponse.Header.Get("X-Request-Id")
-			return err
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), "topic rename was not acknowledged (expected HTTP 204)"))
 		}
 		return nil
 	})
@@ -653,10 +649,7 @@ func (s *TopicsService) UndoSend(ctx context.Context, topicID int64) (entryID in
 			return perr
 		}
 		if parsed.StatusCode() == http.StatusBadRequest {
-			nothing := ErrAPI(http.StatusBadRequest, "nothing to undo: the message was already sent, or none was held")
-			nothing.RequestID = parsed.HTTPResponse.Header.Get("X-Request-Id")
-			nothing.IdempotencyKey = sentIdempotencyKey(parsed.HTTPResponse.Request)
-			return nothing
+			return answerError(parsed.HTTPResponse, ErrAPI(http.StatusBadRequest, "nothing to undo: the message was already sent, or none was held"))
 		}
 		return CheckResponse(parsed.HTTPResponse)
 	})

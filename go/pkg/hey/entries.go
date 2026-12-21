@@ -278,10 +278,8 @@ func entryWriteRedirected(resp *http.Response, location string, entryID int64, f
 	case isFamilyReactivation(location):
 		message = "the account is inactive until its family organizer reactivates it, so nothing was " + done
 	}
-	e := ErrAPI(resp.StatusCode, message)
-	e.RequestID = resp.Header.Get("X-Request-Id")
 	// The write's own key goes with it, as on any other failure of a keyed create.
-	e.IdempotencyKey = sentIdempotencyKey(resp.Request)
+	e := answerError(resp, ErrAPI(resp.StatusCode, message))
 	if done == "sent" && (resp.StatusCode == http.StatusFound || resp.StatusCode == http.StatusSeeOther) {
 		e.KeptDraftID = keptDraftID(location)
 	}
