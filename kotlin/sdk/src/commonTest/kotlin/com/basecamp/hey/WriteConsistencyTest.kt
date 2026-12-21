@@ -429,6 +429,32 @@ class WriteConsistencyTest {
     }
 
     @Test
+    fun anEngineHandingOneErrorToTwoCreatesGivesEachItsOwnKey() = runTest {
+        // A custom engine may hand back one exception instance every time. Each call's error is a
+        // copy naming that call's key, and what the first call got does not change after the second.
+        val cause = IOException("upstream")
+        val sharedApi = HeyException.Api("engine refused", cause = cause, retryable = false)
+        val sharedNetwork = HeyException.Network("engine down", cause = cause, retryable = false)
+        for (shared in listOf<HeyException>(sharedApi, sharedNetwork)) {
+            val hey = mockHey(Answer(0, failure = shared), Answer(0, failure = shared))
+            val client = hey.client()
+            val first = assertFailsWith<HeyException> { client.habits.create(habit, RequestOptions(idempotencyKey = "key-one")) }
+            val second = assertFailsWith<HeyException> { client.habits.create(habit, RequestOptions(idempotencyKey = "key-two")) }
+            assertEquals(2, hey.requests.size)
+            assertEquals("key-one", first.idempotencyKey, "the first call names its own key, after the second")
+            assertEquals("key-two", second.idempotencyKey)
+            assertNull(shared.idempotencyKey, "the engine's instance is never changed")
+            assertTrue(first !== shared && second !== shared && first !== second, "each call gets a copy of its own")
+            for (error in listOf(first, second)) {
+                assertEquals(shared::class, error::class)
+                assertEquals(shared.message, error.message)
+                assertSame(cause, error.cause)
+                assertFalse(error.retryable)
+            }
+        }
+    }
+
+    @Test
     fun anOutcomeUnknownRefusalNamesTheKey() = runTest {
         val hey = mockHey(status(410, """{"code":"idempotency_key_expired","error":"key expired"}"""))
         val error = assertFailsWith<OutcomeUnknownException> { hey.client().habits.create(habit, RequestOptions(idempotencyKey = "k")) }

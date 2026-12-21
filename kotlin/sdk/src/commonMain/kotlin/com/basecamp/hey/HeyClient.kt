@@ -666,8 +666,24 @@ class HeyClient internal constructor(
      */
     suspend fun <T> execute(operation: Operation, transform: (Response) -> T): T {
         if (shared.closed) throw HeyException.Usage("client is closed")
-        if (operation.quiet) return carryingKey(operation) { transform(sent(operation)) }
-        return asOperation(operation) { transform(sent(operation)) }
+        if (operation.quiet) return ended(operation) { transform(sent(operation)) }
+        return asOperation(operation.info) { ended(operation) { transform(sent(operation)) } }
+    }
+
+    /**
+     * Runs [block] as [operation]'s call, on a [CreateRecord] of its own, and is the one point
+     * where a create's call ends: every failure leaving it is decided there from the record
+     * ([CreateRecord.decide]), whichever layer threw it. Nothing below decides a key or a
+     * retryability of its own.
+     */
+    private suspend fun <T> ended(operation: Operation, block: suspend () -> T): T {
+        val record = CreateRecord()
+        operation.record = record
+        return try {
+            block()
+        } catch (error: Throwable) {
+            throw record.decide(error)
+        }
     }
 
     /** [dispatch], noting a default sender HEY has accepted a change to. */
@@ -702,28 +718,30 @@ class HeyClient internal constructor(
     }
 
     /**
-     * [asOperation] for an operation of [operation]'s own, whose error names the
-     * `Idempotency-Key` that [operation]'s create went out under ([carryingKey]).
+     * [asOperation] for a composite whose first step is [operation]'s create: its error names
+     * the `Idempotency-Key` the create's last request carried ([carryingKey]).
      */
     internal suspend fun <T> asOperation(operation: Operation, block: suspend () -> T): T =
         asOperation(operation.info) { carryingKey(operation, block) }
 
     /**
-     * Runs [block] so that whatever [HeyException] it ends with names the `Idempotency-Key`
-     * [operation]'s create went out under, when that error names none of its own: a body that
-     * will not decode, or a composite's error read off the create's answer, fails a create that
-     * may have happened, and the key is what lets the caller resend it safely. The key goes
-     * out on a copy ([HeyException.keyedCopy]), since the failure may be one instance other
-     * calls get too: a credential refresh's, met by a composite's read-back. The copy keeps
-     * the failure's retryability, which the request that failed already decided: a later
-     * step's own request, such as an upload's storage PUT, is not the create.
+     * Runs a composite's [block] so that whatever [HeyException] it ends with names the
+     * `Idempotency-Key` [operation]'s create last went out under ([Operation.record]), when that
+     * error names none of its own: a composite's error read off the create's answer, or a later
+     * step's, fails a create that may have happened, and the key is what lets the caller resend
+     * it safely. The create's own failure was decided where its call ended ([ended]); this
+     * only names the key on the rest. The key goes out on a copy ([HeyException.keyedCopy]),
+     * since the failure may be one instance other calls get too. The copy keeps the failure's
+     * retryability: a later step's own request, such as an upload's storage PUT, is not the
+     * create.
      */
     private suspend fun <T> carryingKey(operation: Operation, block: suspend () -> T): T =
         try {
             block()
         } catch (error: HeyException) {
-            val key = operation.sentKey
-            throw if (error.idempotencyKey == null && key != null) error.keyedCopy(key, unretryable = false) else error
+            val record = operation.record
+            val key = record.key
+            throw if (record.wentOut && error.idempotencyKey == null && key != null) error.keyedCopy(key, unretryable = false) else error
         }
 
     /** What the hooks are told an operation or request failed with: a cancellation is named as one. */
@@ -740,9 +758,7 @@ class HeyClient internal constructor(
         }
         val url = urlFor(operation)
         val answered = attempt(operation, url)
-        answered.key?.let { operation.sentKey = it }
         val outcome = runCatching { confirmed(operation, answered, finish(operation, answered)) }
-            .onFailure { error -> if (error is HeyException && answered.key != null) error.idempotencyKey = answered.key }
         shared.hooks.safeRequestEnd(
             answered.info,
             RequestResult(
@@ -817,8 +833,6 @@ class HeyClient internal constructor(
         val duration: Duration,
         /** The headers the auth strategy set on the request, lowercased: what an answer that echoes them must not leave in the cache. */
         val credentialNames: Set<String>,
-        /** The `Idempotency-Key` the answered request carried, when it carried one. */
-        val key: String? = null,
     ) {
         val status: Int get() = received.status
     }
@@ -882,161 +896,146 @@ class HeyClient internal constructor(
         fun resendable(): Boolean = keyed == null ||
             (!keyed.openWorld && !keyed.resent && shared.idempotency.current == IdempotencySupport.State.Honoured)
         fun limit(): Int = lastAttempt ?: if (resendable()) attempts else unkeyedAttempts
-        // Whether a request for the create has gone out, and under which key the last one did:
-        // from then on a failure thrown anywhere in the call — a later attempt's signing, the
-        // refresh a 401 earns — names that key and, as a network error, is not retryable.
-        var sent = false
-        var sentUnder: String? = null
 
-        try {
-            while (true) {
-                val prepared = prepare(operation, url, cached, keyed?.sentKey)
-                cached = prepared.cached
-                // A URL that authenticates itself carries its signature in the open, so the hooks hear its origin and nothing more.
-                val info = RequestInfo(operation.method.name, if (operation.selfAuthenticating) redactUrls(url.toString()) else url.toString(), attempt)
-                hooks.safeRequestStart(info)
-                val started = shared.timeSource.markNow()
-                sent = true
-                sentUnder = keyed?.sentKey
-                val outcome = try {
-                    Result.success(listened(operation.download) { transmit(operation, url, prepared) })
-                } catch (error: CancellationException) {
-                    hooks.safeRequestEnd(info, RequestResult(0, elapsedSince(started), error = reported(error, "request cancelled")))
-                    throw error
-                } catch (unsigned: Unsigned) {
-                    // The strategy could not sign a hop: its failure, as it would be on the
-                    // first request, not a network failure a resend would repeat.
-                    hooks.safeRequestEnd(info, RequestResult(0, elapsedSince(started), error = unsigned.failure))
-                    throw unsigned.failure
-                } catch (caller: CallerFailed) {
-                    // A transfer's progress threw: the caller's own failure, handed back as it was.
-                    hooks.safeRequestEnd(info, RequestResult(0, elapsedSince(started), error = caller.failure))
-                    throw caller.failure
-                } catch (error: HeyException) {
-                    Result.failure(error)
-                } catch (error: Exception) {
-                    // Whether the request may have reached HEY: a connection never made did not.
-                    lost = !isConnectFailure(error)
-                    Result.failure(networkFailure(error))
-                }
-                val duration = elapsedSince(started)
+        while (true) {
+            val prepared = prepare(operation, url, cached, keyed?.sentKey)
+            cached = prepared.cached
+            // A URL that authenticates itself carries its signature in the open, so the hooks hear its origin and nothing more.
+            val info = RequestInfo(operation.method.name, if (operation.selfAuthenticating) redactUrls(url.toString()) else url.toString(), attempt)
+            hooks.safeRequestStart(info)
+            val started = shared.timeSource.markNow()
+            // The request is handed to the transport: from here the create may happen, and
+            // the call's record says so, under the key this request carries.
+            if (keyed != null) operation.record.handedOff(keyed.sentKey)
+            val outcome = try {
+                Result.success(listened(operation.download) { transmit(operation, url, prepared) })
+            } catch (error: CancellationException) {
+                hooks.safeRequestEnd(info, RequestResult(0, elapsedSince(started), error = reported(error, "request cancelled")))
+                throw error
+            } catch (unsigned: Unsigned) {
+                // The strategy could not sign a hop: its failure, as it would be on the
+                // first request, not a network failure a resend would repeat.
+                hooks.safeRequestEnd(info, RequestResult(0, elapsedSince(started), error = unsigned.failure))
+                throw unsigned.failure
+            } catch (caller: CallerFailed) {
+                // A transfer's progress threw: the caller's own failure, handed back as it was.
+                hooks.safeRequestEnd(info, RequestResult(0, elapsedSince(started), error = caller.failure))
+                throw caller.failure
+            } catch (error: HeyException) {
+                Result.failure(error)
+            } catch (error: Exception) {
+                // Whether the request may have reached HEY: a connection never made did not.
+                lost = !isConnectFailure(error)
+                Result.failure(networkFailure(error))
+            }
+            val duration = elapsedSince(started)
 
-                val failure = outcome.exceptionOrNull()
-                if (failure != null) {
-                    val heard = failure as HeyException
-                    // A keyed create's network failure is not retryable to its caller: a blind
-                    // resend duplicates on a server that does not honour keys. The key it sent goes
-                    // with it, for a resend under that key instead.
-                    val error = if (keyed != null && heard is HeyException.Network && heard.retryable) {
-                        HeyException.Network(heard.message ?: "Network error", hint = heard.hint, cause = heard.cause, retryable = false)
-                    } else {
-                        heard
-                    }
-                    keyed?.sentKey?.let { error.idempotencyKey = it }
-                    hooks.safeRequestEnd(info, RequestResult(0, duration, error = error))
-                    val lostResponse = lost
-                    lost = false
-                    // A keyed create's answer lost while nobody knows whether the origin honours
-                    // keys: one probe, whose answer may let the create be resent under its key.
-                    if (keyed != null && lostResponse && heard.retryable && attempt < attempts) probe(keyed)
-                    if (heard.retryable && attempt < limit()) {
-                        val wait = waitFor(delay)
-                        hooks.safeRetry(info, attempt + 1, error, wait.inWholeMilliseconds)
-                        delay(wait)
-                        delay = nextDelay(delay)
-                        attempt += 1
-                        continue
-                    }
-                    throw error
-                }
-
-                val received = outcome.getOrThrow()
-                val status = received.status
-                // A keyed create's refusals are read from the error body's code: one still in
-                // progress under the key joins the statuses that earn a resend.
-                val refusalCode = if (keyed?.sentKey != null && status in 400..499) IdempotencyKeys.errorCode(received.body) else null
-                val retryable = status in budget.retryOn || (status == 409 && refusalCode == IdempotencyKeys.IN_PROGRESS)
-                // A server that does not take the key the SDK minted is sent the create once more
-                // without it: a new request, never retried. A caller's key fails as any 400, and an
-                // open-world create is never sent again.
-                if (status == 400 && refusalCode == IdempotencyKeys.UNSUPPORTED && keyed != null && keyed.minted && !keyed.openWorld) {
-                    val cause = HeyException.fromResponse(status, operation.method, received.headers, ByteArray(0))
-                    hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
-                    hooks.safeRetry(info, attempt + 1, cause, 0)
-                    keyed.resent = true
-                    attempt += 1
-                    lastAttempt = attempt
-                    continue
-                }
-                // A 401 that refuses the request's DPoP proof and not its token: its time or its jti
-                // (RFC 9449, 7.1), or a nonce it did not name (9). Sent once more with a fresh proof,
-                // naming the nonce just heard, and never a refresh, which would spend a good token. A
-                // write's redirect is never followed, so the 401 is never a hop of a write that
-                // already went through. A server that
-                // takes Bearer and DPoP may send a challenge for each, in one field or in fields of
-                // their own: the proof's refusal is heard in whichever carries it. Only a request that
-                // went out under a DPoP credential sent a proof to refuse; a Bearer request answered
-                // with a DPoP challenge beside its own is refreshed as any other.
-                val proofRefused = status == 401 && received.authenticated &&
-                    received.bearer?.substringBefore(' ')?.equals("DPoP", ignoreCase = true) == true &&
-                    received.headers.getAll(HttpHeaders.WWWAuthenticate).orEmpty().any { field -> challengeErrors(field).any { it in PROOF_REFUSALS } }
-                if (proofRefused && !reproved) {
-                    val cause = HeyException.Auth("DPoP proof refused")
-                    hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
-                    hooks.safeRetry(info, attempt + 1, cause, 0)
-                    reproved = true
-                    attempt += 1
-                    attempts = maxOf(attempts, attempt)
-                    unkeyedAttempts = maxOf(unkeyedAttempts, attempt)
-                    lastAttempt = lastAttempt?.let { maxOf(it, attempt) }
-                    continue
-                }
-                // A 401 from a hop that carried no credentials rejected none of HEY's: there is
-                // nothing to refresh, and nothing a resend would change.
-                val renewed = status == 401 && received.authenticated && !proofRefused && !refreshed && try {
-                    refreshCredentials(received.signedUnder, received.bearer)
-                } catch (error: Throwable) {
-                    hooks.safeRequestEnd(info, RequestResult(status, duration, error = reported(error, "request cancelled")))
-                    throw error
-                }
-                // A followed redirect is a read's alone (Operation.followsHops), so a 401 here is
-                // never a hop of a write that already went through.
-                if (renewed) {
-                    val cause = HeyException.Auth("Token refreshed")
-                    hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
-                    hooks.safeRetry(info, attempt + 1, cause, 0)
-                    refreshed = true
-                    attempt += 1
-                    attempts = maxOf(attempts, attempt)
-                    unkeyedAttempts = maxOf(unkeyedAttempts, attempt)
-                    lastAttempt = lastAttempt?.let { maxOf(it, attempt) }
-                    continue
-                }
-                // A Retry-After on any status that earns a resend — a 503 says how long the
-                // outage is expected to last as plainly as a 429 says how long to back off. One
-                // past the ceiling is not waited out: the answer goes back as it came, for its
-                // status to map to the error carrying the server's value, and no resend is heard.
-                val retryAfter = if (retryable) retryAfterSeconds(received.headers["Retry-After"]) else null
-                val waitsTooLong = retryAfter != null && retryAfter > RETRY_AFTER_CEILING_SECONDS
-                if (retryable && attempt < limit() && !waitsTooLong) {
-                    val cause = HeyException.fromResponse(status, operation.method, received.headers, ByteArray(0))
-                    // A Retry-After is honoured as given, zero included: HEY saying "now" is not a
-                    // reason to wait the backoff instead.
-                    val wait = if (retryAfter != null) retryAfter.seconds else waitFor(delay)
-                    hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
-                    hooks.safeRetry(info, attempt + 1, cause, wait.inWholeMilliseconds)
+            val failure = outcome.exceptionOrNull()
+            if (failure != null) {
+                // Whether to resend is decided here; what the caller hears, where the
+                // create's call ends ([ended]).
+                val heard = failure as HeyException
+                hooks.safeRequestEnd(info, RequestResult(0, duration, error = heard))
+                val lostResponse = lost
+                lost = false
+                // A keyed create's answer lost while nobody knows whether the origin honours
+                // keys: one probe, whose answer may let the create be resent under its key.
+                if (keyed != null && lostResponse && heard.retryable && attempt < attempts) probe(keyed)
+                if (heard.retryable && attempt < limit()) {
+                    val wait = waitFor(delay)
+                    hooks.safeRetry(info, attempt + 1, heard, wait.inWholeMilliseconds)
                     delay(wait)
                     delay = nextDelay(delay)
                     attempt += 1
                     continue
                 }
-                // An answer reached through a redirect is another resource's: the entry looked up
-                // for the URL asked for neither satisfies its 304 nor takes its body.
-                return Answered(received, cached.takeUnless { received.redirected }, info, duration, prepared.credentials.names, keyed?.sentKey)
+                throw heard
             }
-        } catch (error: HeyException) {
-            val retryableNetwork = error is HeyException.Network && error.retryable
-            throw if (keyed != null && sent && (retryableNetwork || (error.idempotencyKey == null && sentUnder != null))) error.keyedCopy(sentUnder) else error
+
+            val received = outcome.getOrThrow()
+            val status = received.status
+            // A keyed create's refusals are read from the error body's code: one still in
+            // progress under the key joins the statuses that earn a resend.
+            val refusalCode = if (keyed?.sentKey != null && status in 400..499) IdempotencyKeys.errorCode(received.body) else null
+            val retryable = status in budget.retryOn || (status == 409 && refusalCode == IdempotencyKeys.IN_PROGRESS)
+            // A server that does not take the key the SDK minted is sent the create once more
+            // without it: a new request, never retried. A caller's key fails as any 400, and an
+            // open-world create is never sent again.
+            if (status == 400 && refusalCode == IdempotencyKeys.UNSUPPORTED && keyed != null && keyed.minted && !keyed.openWorld) {
+                val cause = HeyException.fromResponse(status, operation.method, received.headers, ByteArray(0))
+                hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
+                hooks.safeRetry(info, attempt + 1, cause, 0)
+                keyed.resent = true
+                operation.record.keyRefused()
+                attempt += 1
+                lastAttempt = attempt
+                continue
+            }
+            // A 401 that refuses the request's DPoP proof and not its token: its time or its jti
+            // (RFC 9449, 7.1), or a nonce it did not name (9). Sent once more with a fresh proof,
+            // naming the nonce just heard, and never a refresh, which would spend a good token. A
+            // write's redirect is never followed, so the 401 is never a hop of a write that
+            // already went through. A server that
+            // takes Bearer and DPoP may send a challenge for each, in one field or in fields of
+            // their own: the proof's refusal is heard in whichever carries it. Only a request that
+            // went out under a DPoP credential sent a proof to refuse; a Bearer request answered
+            // with a DPoP challenge beside its own is refreshed as any other.
+            val proofRefused = status == 401 && received.authenticated &&
+                received.bearer?.substringBefore(' ')?.equals("DPoP", ignoreCase = true) == true &&
+                received.headers.getAll(HttpHeaders.WWWAuthenticate).orEmpty().any { field -> challengeErrors(field).any { it in PROOF_REFUSALS } }
+            if (proofRefused && !reproved) {
+                val cause = HeyException.Auth("DPoP proof refused")
+                hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
+                hooks.safeRetry(info, attempt + 1, cause, 0)
+                reproved = true
+                attempt += 1
+                attempts = maxOf(attempts, attempt)
+                unkeyedAttempts = maxOf(unkeyedAttempts, attempt)
+                lastAttempt = lastAttempt?.let { maxOf(it, attempt) }
+                continue
+            }
+            // A 401 from a hop that carried no credentials rejected none of HEY's: there is
+            // nothing to refresh, and nothing a resend would change.
+            val renewed = status == 401 && received.authenticated && !proofRefused && !refreshed && try {
+                refreshCredentials(received.signedUnder, received.bearer)
+            } catch (error: Throwable) {
+                hooks.safeRequestEnd(info, RequestResult(status, duration, error = reported(error, "request cancelled")))
+                throw error
+            }
+            // A followed redirect is a read's alone (Operation.followsHops), so a 401 here is
+            // never a hop of a write that already went through.
+            if (renewed) {
+                val cause = HeyException.Auth("Token refreshed")
+                hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
+                hooks.safeRetry(info, attempt + 1, cause, 0)
+                refreshed = true
+                attempt += 1
+                attempts = maxOf(attempts, attempt)
+                unkeyedAttempts = maxOf(unkeyedAttempts, attempt)
+                lastAttempt = lastAttempt?.let { maxOf(it, attempt) }
+                continue
+            }
+            // A Retry-After on any status that earns a resend — a 503 says how long the
+            // outage is expected to last as plainly as a 429 says how long to back off. One
+            // past the ceiling is not waited out: the answer goes back as it came, for its
+            // status to map to the error carrying the server's value, and no resend is heard.
+            val retryAfter = if (retryable) retryAfterSeconds(received.headers["Retry-After"]) else null
+            val waitsTooLong = retryAfter != null && retryAfter > RETRY_AFTER_CEILING_SECONDS
+            if (retryable && attempt < limit() && !waitsTooLong) {
+                val cause = HeyException.fromResponse(status, operation.method, received.headers, ByteArray(0))
+                // A Retry-After is honoured as given, zero included: HEY saying "now" is not a
+                // reason to wait the backoff instead.
+                val wait = if (retryAfter != null) retryAfter.seconds else waitFor(delay)
+                hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
+                hooks.safeRetry(info, attempt + 1, cause, wait.inWholeMilliseconds)
+                delay(wait)
+                delay = nextDelay(delay)
+                attempt += 1
+                continue
+            }
+            // An answer reached through a redirect is another resource's: the entry looked up
+            // for the URL asked for neither satisfies its 304 nor takes its body.
+            return Answered(received, cached.takeUnless { received.redirected }, info, duration, prepared.credentials.names)
         }
     }
 
@@ -1588,7 +1587,8 @@ class HeyClient internal constructor(
         val headers = received.headers
         // A keyed create HEY refused because it cannot tell whether an earlier attempt under
         // the key happened: the create may or may not have, which no other error says.
-        val sentKey = answered.key
+        // The key the answered request carried: the last one handed off, by the call's record.
+        val sentKey = operation.record.key
         if (sentKey != null && (status == 409 || status == 410)) {
             if (IdempotencyKeys.isOutcomeUnknown(status, IdempotencyKeys.errorCode(received.body))) {
                 throw OutcomeUnknownException(

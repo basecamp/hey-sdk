@@ -302,6 +302,50 @@ internal class KeyedCall(
 }
 
 /**
+ * What one call of a create has sent, kept once per call (docs/write-consistency.md, "The key
+ * on other errors"): whether a request for it has gone out, and the key the last one carried.
+ * It is written as each request is handed to the transport ([handedOff]), and its key is
+ * cleared when HEY refuses the key and the create is resent without it ([keyRefused]); nothing
+ * else writes it, and nothing infers it from an attempt's number. The point where the
+ * create's call ends decides every failure from it ([decide]).
+ */
+internal class CreateRecord {
+    /** Whether a request for the create has been handed to the transport. */
+    var wentOut: Boolean = false
+        private set
+
+    /** The key the last request carried, or null once HEY refused it. */
+    var key: String? = null
+        private set
+
+    /** A request for the create, carrying [key] or none, is handed to the transport. */
+    fun handedOff(key: String?) {
+        wentOut = true
+        this.key = key
+    }
+
+    /** HEY refused the key, and the create goes again without it. */
+    fun keyRefused() {
+        key = null
+    }
+
+    /**
+     * [error] as the create's call ends with it. Nothing went out: as it is. Once something
+     * has: carrying the key the last request carried (when it names none of its own), or none
+     * once HEY refused it, and a network error is not retryable, since the create may have
+     * happened. The caller's own cancellation, and a failure that is not the SDK's, pass as
+     * they are. A changed error is a copy ([HeyException.keyedCopy]): the one thrown may be an
+     * instance a transport or a credential provider hands every call.
+     */
+    fun decide(error: Throwable): Throwable {
+        if (error !is HeyException || !wentOut) return error
+        val rekeyed = error.idempotencyKey == null && key != null
+        val unretryable = error is HeyException.Network && error.retryable
+        return if (rekeyed || unretryable) error.keyedCopy(key) else error
+    }
+}
+
+/**
  * Whether [error], a transport failure, happened before the request could be sent: no
  * connection was made (a lookup that failed, a connection refused or not made in time).
  * Anything else may have reached HEY. A connect failure this cannot tell apart costs at most

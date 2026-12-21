@@ -147,13 +147,14 @@ private fun checkErrorField(run: Run, assertion: Assertion) {
             return
         }
         "idempotencyKey" -> {
-            val expected = expectedString(assertion, "errorField.idempotencyKey")
+            // `expected: null` says the error carries no key.
+            val expected = if (assertion.expected is JsonNull) null else expectedString(assertion, "errorField.idempotencyKey")
             val actual = when (failure) {
                 is HeyException -> failure.idempotencyKey
                 is OutcomeUnknownException -> failure.idempotencyKey
                 else -> null
             }
-            if (actual != expected) fail("Expected error idempotencyKey \"$expected\", got ${actual?.let { "\"$it\"" } ?: "none"}")
+            if (actual != expected) fail("Expected error idempotencyKey ${expected?.let { "\"$it\"" } ?: "none"}, got ${actual?.let { "\"$it\"" } ?: "none"}")
             return
         }
         "freshness" -> {

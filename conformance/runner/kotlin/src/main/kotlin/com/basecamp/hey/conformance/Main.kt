@@ -94,7 +94,7 @@ private suspend fun runMockServerCase(case: TestCase) {
     val server = MockServer.start(case.mockResponses)
     val refreshes = AtomicInteger()
     val outcome = try {
-        executeCase(case, server.baseUrl, refreshes)
+        executeCase(case, server.baseUrl, refreshes) { synchronized(server.recorded) { server.recorded.count } }
     } finally {
         // The recording is read after shutdown either way.
     }

@@ -64,8 +64,11 @@ class Operation internal constructor(
     /** The caller's `Idempotency-Key` for a create ([RequestOptions.idempotencyKey]), sent as given. */
     internal var idempotencyKey: String? = null
 
-    /** The `Idempotency-Key` this operation's answered create carried: what an error reading its answer names. */
-    internal var sentKey: String? = null
+    /**
+     * What this operation's call, a create, has sent ([CreateRecord]): made afresh as each call
+     * starts, and read where the call ends and by a composite the create is the first step of.
+     */
+    internal var record: CreateRecord = CreateRecord()
 
     /**
      * The read the client sends to learn whether its origin honours `Idempotency-Key`, after a

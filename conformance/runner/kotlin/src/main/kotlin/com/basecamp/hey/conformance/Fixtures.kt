@@ -77,6 +77,13 @@ data class ConfigOverrides(
     val accountId: Long? = null,
     val maxRetries: Int? = null,
     val baseDelayMs: Long? = null,
+    /**
+     * Once the mock server has received this many requests, every later signing fails with the
+     * SDK's own retryable network error. It counts requests, not credential reads.
+     */
+    val signingFailsAfter: Int? = null,
+    /** The client's own per-request timeout, in milliseconds. */
+    val timeoutMs: Long? = null,
 )
 
 @Serializable

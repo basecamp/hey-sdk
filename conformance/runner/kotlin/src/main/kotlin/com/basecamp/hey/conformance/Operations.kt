@@ -154,8 +154,8 @@ sealed class Outcome {
  * goes on past a run that failed with a status HEY answered, as the Go runner's generated
  * client does; any other failure ends the case. Each refresh the client asks for is counted in [refreshes].
  */
-suspend fun executeCase(case: TestCase, baseUrl: String, refreshes: AtomicInteger): Result<Outcome> {
-    val client = runCatching { clientFor(case, baseUrl, refreshes) }.getOrElse { return Result.failure(it) }
+suspend fun executeCase(case: TestCase, baseUrl: String, refreshes: AtomicInteger, received: () -> Int = { 0 }): Result<Outcome> {
+    val client = runCatching { clientFor(case, baseUrl, refreshes, received) }.getOrElse { return Result.failure(it) }
     // The calls before the case's own, on the same client; one that fails fails the case
     // rather than standing in for the outcome its assertions read.
     for (call in case.priorCalls) {
@@ -176,12 +176,14 @@ suspend fun executeCase(case: TestCase, baseUrl: String, refreshes: AtomicIntege
 }
 
 /** The client layer the case exercises. */
-suspend fun clientFor(case: TestCase, baseUrl: String, refreshes: AtomicInteger = AtomicInteger()): HeyClient {
-    val credentials = ConformanceCredentials(case.configOverrides.refreshableCredentials, refreshes)
+suspend fun clientFor(case: TestCase, baseUrl: String, refreshes: AtomicInteger = AtomicInteger(), received: () -> Int = { 0 }): HeyClient {
+    val credentials = ConformanceCredentials(case.configOverrides.refreshableCredentials, refreshes, case.configOverrides.signingFailsAfter, received)
+    val timeout = case.configOverrides.timeoutMs?.milliseconds
     return when {
         case.isHeyLayer -> HeyClient {
             this.baseUrl = baseUrl
             accessToken(credentials)
+            timeout?.let { this.timeout = it }
             maxRetries = case.configOverrides.maxRetries ?: 0
             case.configOverrides.baseDelayMs?.let { baseRetryDelay = it.milliseconds }
             enableCache = case.configOverrides.cacheEnabled
@@ -189,11 +191,13 @@ suspend fun clientFor(case: TestCase, baseUrl: String, refreshes: AtomicInteger 
         case.configOverrides.accountId != null -> HeyClient {
             this.baseUrl = baseUrl
             accessToken(credentials)
+            timeout?.let { this.timeout = it }
             maxRetries = 0
         }.forAccount(case.configOverrides.accountId)
         else -> HeyClient {
             this.baseUrl = baseUrl
             accessToken(credentials)
+            timeout?.let { this.timeout = it }
             maxRetries = 3
             baseRetryDelay = 1.seconds
             maxRetryDelay = 30.seconds
@@ -205,10 +209,21 @@ suspend fun clientFor(case: TestCase, baseUrl: String, refreshes: AtomicInteger 
  * The token every request goes out with. A refreshable one is swapped for the refreshed token on a 401.
  * Every refresh asked for is counted, whether or not it succeeds.
  */
-private class ConformanceCredentials(private val refreshable: Boolean, private val refreshes: AtomicInteger) : TokenProvider {
+private class ConformanceCredentials(
+    private val refreshable: Boolean,
+    private val refreshes: AtomicInteger,
+    /** Once the server has received this many requests, every signing fails (`signingFailsAfter`). */
+    private val signingFailsAfter: Int?,
+    private val received: () -> Int,
+) : TokenProvider {
     private val token = AtomicReference(CONFORMANCE_TOKEN)
 
-    override suspend fun accessToken(): String = token.get()
+    override suspend fun accessToken(): String {
+        if (signingFailsAfter != null && received() >= signingFailsAfter) {
+            throw HeyException.Network("signing failed", hint = "the conformance credentials fail once the server has received $signingFailsAfter requests", retryable = true)
+        }
+        return token.get()
+    }
 
     override suspend fun refresh(): Boolean {
         refreshes.incrementAndGet()
