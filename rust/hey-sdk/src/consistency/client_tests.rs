@@ -1123,3 +1123,49 @@ async fn a_signing_failure_before_anything_went_out_is_left_as_it_was() {
     assert_eq!(error.idempotency_key(), None);
     assert!(script.sent().is_empty());
 }
+
+/// Refuses the first request's key as unsupported, then never answers.
+#[derive(Default)]
+struct RefuseThenHang(Hang);
+
+#[async_trait]
+impl HttpClient for RefuseThenHang {
+    async fn send(&self, request: Request<Bytes>) -> Result<HttpResponse<Body>, Error> {
+        if self.0.0.lock().unwrap().is_empty() {
+            self.0.0.lock().unwrap().push(
+                request
+                    .headers()
+                    .get("idempotency-key")
+                    .map(|value| value.to_str().unwrap().to_string()),
+            );
+            Ok(answer((400, vec![], UNSUPPORTED)))
+        } else {
+            self.0.send(request).await
+        }
+    }
+}
+
+/// The operation timeout drops the keyless resend from outside the work, where only the
+/// record can say what went out: a create did, and its key was refused, so the timeout is
+/// not retryable and names no key.
+#[tokio::test(start_paused = true)]
+async fn the_keyless_resend_past_the_operation_timeout_is_not_retryable_and_names_no_key() {
+    let transport = Arc::new(RefuseThenHang::default());
+    let clock = ManualClock::new();
+    let client = builder(transport.clone(), &clock)
+        .operation_timeout(Duration::from_secs(1))
+        .build()
+        .unwrap();
+
+    let error = create(&client).await.unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Network);
+    assert!(
+        !error.is_retryable(),
+        "the keyless resend may have created it"
+    );
+    assert_eq!(error.idempotency_key(), None);
+    let keys = transport.0.0.lock().unwrap().clone();
+    assert_eq!(keys.len(), 2, "the keyed request and the keyless resend");
+    assert!(keys[0].is_some());
+    assert_eq!(keys[1], None);
+}

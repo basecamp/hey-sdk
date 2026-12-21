@@ -62,12 +62,16 @@ impl Outcome {
 ///
 /// The case's `priorCalls` run first, in order, on the same client, each under its own
 /// options; one that fails fails the case, which is the `Err` here.
+///
+/// `received` is the mock server's count of the requests it has received, which the
+/// credentials read for `configOverrides.signingFailsAfter`.
 pub async fn execute_case(
     case: &TestCase,
     base_url: &str,
+    received: Arc<AtomicUsize>,
 ) -> Result<(Result<Outcome, Error>, usize), String> {
     let refreshes = Arc::new(AtomicUsize::new(0));
-    let outcome = execute_runs(case, base_url, &refreshes).await?;
+    let outcome = execute_runs(case, base_url, &refreshes, received).await?;
     Ok((outcome, refreshes.load(Ordering::SeqCst)))
 }
 
@@ -75,8 +79,9 @@ async fn execute_runs(
     case: &TestCase,
     base_url: &str,
     refreshes: &Arc<AtomicUsize>,
+    received: Arc<AtomicUsize>,
 ) -> Result<Result<Outcome, Error>, String> {
-    let base = match client_for(case, base_url, refreshes).await {
+    let base = match client_for(case, base_url, refreshes, received).await {
         Ok(client) => client,
         Err(error) => return Ok(Err(error)),
     };
@@ -147,19 +152,33 @@ async fn client_for(
     case: &TestCase,
     base_url: &str,
     refreshes: &Arc<AtomicUsize>,
+    received: Arc<AtomicUsize>,
 ) -> Result<Client, Error> {
     let config = Config::default().with_base_url(base_url);
-    let credentials = ConformanceCredentials::new(
-        case.config_overrides.refreshable_credentials,
-        Arc::clone(refreshes),
-    );
+    let credentials = ConformanceCredentials {
+        token: Mutex::new(CONFORMANCE_TOKEN.to_string()),
+        refreshable: case.config_overrides.refreshable_credentials,
+        refreshes: Arc::clone(refreshes),
+        fails_after: case.config_overrides.signing_fails_after,
+        received,
+    };
+    // `timeoutMs` is the client's own per-request timeout: `ClientBuilder::timeout`, which
+    // bounds each request the shipped HTTP client sends, rather than
+    // `ClientBuilder::operation_timeout`, which bounds a whole operation across its attempts.
+    let timeout = case.config_overrides.timeout_ms.map(Duration::from_millis);
+    let builder = |config: Config| {
+        let builder = Client::builder(config).token_provider(credentials);
+        match timeout {
+            Some(timeout) => builder.timeout(timeout),
+            None => builder,
+        }
+    };
     if case.is_hey_layer() {
         // The client's own retry settings are a ceiling over each operation's policy, and a
         // case that exercises the ceiling says where it sits; any other case runs with no
         // resends.
-        let mut builder = Client::builder(config)
-            .token_provider(credentials)
-            .max_retries(case.config_overrides.max_retries.unwrap_or(0));
+        let mut builder =
+            builder(config).max_retries(case.config_overrides.max_retries.unwrap_or(0));
         if let Some(base_delay_ms) = case.config_overrides.base_delay_ms {
             builder = builder.base_delay(Duration::from_millis(base_delay_ms));
         }
@@ -168,14 +187,10 @@ async fn client_for(
         }
         builder.build()
     } else if let Some(account_id) = case.config_overrides.account_id {
-        let client = Client::builder(config)
-            .token_provider(credentials)
-            .max_retries(0)
-            .build()?;
+        let client = builder(config).max_retries(0).build()?;
         client.for_account(account_id).await
     } else {
-        Client::builder(config)
-            .token_provider(credentials)
+        builder(config)
             .max_retries(3)
             .base_delay(Duration::from_secs(1))
             .max_delay(Duration::from_secs(30))
@@ -186,25 +201,28 @@ async fn client_for(
 /// The token every request goes out with. A case that marks its credentials refreshable
 /// has a 401 answered by swapping in the refreshed token; for any other case the refresh
 /// fails and the 401 stands. Every refresh asked for is counted, whether or not it succeeds.
+///
+/// A case's `signingFailsAfter` makes the credentials fail every signing once the mock
+/// server has received that many requests, with the retryable network error a transport
+/// fails with: the count is of requests received, not of tokens asked for.
 struct ConformanceCredentials {
     token: Mutex<String>,
     refreshable: bool,
     refreshes: Arc<AtomicUsize>,
-}
-
-impl ConformanceCredentials {
-    fn new(refreshable: bool, refreshes: Arc<AtomicUsize>) -> ConformanceCredentials {
-        ConformanceCredentials {
-            token: Mutex::new(CONFORMANCE_TOKEN.to_string()),
-            refreshable,
-            refreshes,
-        }
-    }
+    fails_after: Option<usize>,
+    received: Arc<AtomicUsize>,
 }
 
 #[async_trait]
 impl TokenProvider for ConformanceCredentials {
     async fn access_token(&self) -> Result<String, Error> {
+        if let Some(limit) = self.fails_after
+            && self.received.load(Ordering::SeqCst) >= limit
+        {
+            return Err(Error::network(std::io::Error::other(
+                "conformance: signing failed",
+            )));
+        }
         let token = self.token.lock().unwrap().clone();
         Ok(token)
     }

@@ -168,8 +168,13 @@ fn check_error_field(run: &Run, assertion: &Assertion) -> Result<(), String> {
             }
         }
         "idempotencyKey" => {
-            let expected = expected_string(assertion, "errorField.idempotencyKey")?;
-            let actual = error.idempotency_key().unwrap_or_default();
+            // `null` says the error carries no key at all.
+            let expected = if assertion.expected.is_null() {
+                None
+            } else {
+                Some(expected_string(assertion, "errorField.idempotencyKey")?)
+            };
+            let actual = error.idempotency_key();
             if actual == expected {
                 Ok(())
             } else {

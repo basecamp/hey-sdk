@@ -68,6 +68,11 @@ pub struct ConfigOverrides {
     pub account_id: Option<i64>,
     pub max_retries: Option<u32>,
     pub base_delay_ms: Option<u64>,
+    /// Once the mock server has received this many requests, the credentials fail every
+    /// later signing with the SDK's own retryable network error. `0` fails the first.
+    pub signing_fails_after: Option<usize>,
+    /// The client's own per-request timeout ([`hey_sdk::ClientBuilder::timeout`]).
+    pub timeout_ms: Option<u64>,
 }
 
 #[derive(Debug, Default, Clone, Deserialize)]

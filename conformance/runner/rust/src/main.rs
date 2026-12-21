@@ -169,7 +169,7 @@ async fn run_mock_server_case(case: &TestCase) -> Result<(), String> {
         .await
         .map_err(|error| format!("Failed to start the mock server: {error}"))?;
     let base_url = server.base_url().to_string();
-    let executed = operations::execute_case(case, &base_url).await;
+    let executed = operations::execute_case(case, &base_url, server.received()).await;
     let recorded = server.shutdown();
     let (outcome, refreshes) = executed?;
     assertions::check_all(&Run {

@@ -1,4 +1,5 @@
 use std::io;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -37,20 +38,24 @@ pub struct Recorded {
 pub struct MockServer {
     base_url: String,
     recorded: Arc<Mutex<Recorded>>,
+    received: Arc<AtomicUsize>,
     server: JoinHandle<()>,
 }
 
 struct Mocks {
     responses: Vec<MockResponse>,
     recorded: Arc<Mutex<Recorded>>,
+    received: Arc<AtomicUsize>,
 }
 
 impl MockServer {
     pub async fn start(responses: Vec<MockResponse>) -> Result<MockServer, io::Error> {
         let recorded = Arc::new(Mutex::new(Recorded::default()));
+        let received = Arc::new(AtomicUsize::new(0));
         let mocks = Arc::new(Mocks {
             responses,
             recorded: recorded.clone(),
+            received: received.clone(),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let base_url = format!("http://{}", listener.local_addr()?);
@@ -61,12 +66,19 @@ impl MockServer {
         Ok(MockServer {
             base_url,
             recorded,
+            received,
             server,
         })
     }
 
     pub fn base_url(&self) -> &str {
         &self.base_url
+    }
+
+    /// How many requests the server has received so far, counted as each one is read
+    /// whole and before it is answered, for `configOverrides.signingFailsAfter`.
+    pub fn received(&self) -> Arc<AtomicUsize> {
+        self.received.clone()
     }
 
     pub fn shutdown(self) -> Recorded {
@@ -86,6 +98,7 @@ async fn answer(State(mocks): State<Arc<Mocks>>, request: Request) -> Response<B
         .await
         .unwrap_or_default();
     let index = record_request(&mocks.recorded, &parts, bytes);
+    mocks.received.fetch_add(1, Ordering::SeqCst);
 
     match mocks.responses.get(index) {
         None => (StatusCode::INTERNAL_SERVER_ERROR, NO_MORE_RESPONSES).into_response(),
