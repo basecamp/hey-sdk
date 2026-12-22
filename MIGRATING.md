@@ -3,7 +3,7 @@
 Breaking changes to the SDKs' public surface, by release, with what to change. Wire behavior
 is not versioned here; the conformance fixtures under `conformance/tests/` hold that.
 
-## Every SDK: the first release after 0.43.0
+## Every SDK: 0.44.0
 
 Read-your-writes tokens and idempotency keys
 ([docs/write-consistency.md](docs/write-consistency.md)) are a breaking change. Most calls
@@ -24,6 +24,27 @@ what a create's failure says changes, and Kotlin's `RequestOptions` changes shap
 - **Kotlin: `RequestOptions` gains `freshness` and `idempotencyKey`.** Calls compile unchanged,
   but the data class's constructor and `copy` have new JVM signatures, so a library compiled
   against 0.43.0 is recompiled.
+
+### Rust, Kotlin and Swift: an edit's empty string clears the field
+
+The update conveniences that read `""` as "leave it alone" (#415) now take an optional string:
+`None`, `null` or `nil` leaves the field off the wire, and `""` is sent, which HEY stores as the
+cleared value. An empty collection name and an empty snippet name are still left off. Creates
+are unchanged.
+
+- **Rust:** `update_snippet` takes `name: Option<&str>, content: Option<&str>` and
+  `update_sticky` takes `body: Option<&str>`; pass `Some(..)` where you passed a string, and
+  `None` where you passed `""` to leave it. `UpdateCollectionParams`'s `summary: Some(String::new())`
+  now clears the summary rather than leaving it.
+- **Kotlin:** `SnippetsService.update`, `StickiesService.updateSticky` and
+  `WorldService.updatePost` take nullable strings defaulting to `null`, and an edit's
+  collection `summary = ""` now clears it. A call that passed `""` to leave a field passes
+  `null` or leaves the argument out. The JVM signatures changed, so a library compiled against
+  0.43.0 is recompiled.
+- **Swift:** `update(snippetId:name:content:)`, `updateSticky(stickyId:body:size:)` and
+  `updatePost(token:subject:content:)` take `String?` defaulting to `nil`, and an edit's
+  collection `summary: ""` now clears it. A call that passed `""` to leave a field passes `nil`
+  or leaves the argument out.
 
 ## Swift and Kotlin: 0.43.0
 
