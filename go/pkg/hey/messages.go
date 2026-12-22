@@ -103,7 +103,7 @@ func (s *MessagesService) ListAttachments(ctx context.Context, messageID int64) 
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the attachments of message %d", resp.StatusCode(), messageID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the attachments of message %d", resp.StatusCode(), messageID)))
 		}
 		result = *resp.JSON200
 		return nil
@@ -133,7 +133,7 @@ func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, at
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without attachment %d of message %d", resp.StatusCode(), attachment, messageID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without attachment %d of message %d", resp.StatusCode(), attachment, messageID)))
 		}
 		result = resp.JSON200
 		return nil
@@ -164,7 +164,7 @@ func (s *MessagesService) GetAttachmentPage(ctx context.Context, messageID int64
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without page %d of attachment %d of message %d", resp.StatusCode(), page, attachment, messageID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without page %d of attachment %d of message %d", resp.StatusCode(), page, attachment, messageID)))
 		}
 		result = resp.JSON200
 		return nil
