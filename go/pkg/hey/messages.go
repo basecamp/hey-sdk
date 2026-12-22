@@ -84,6 +84,94 @@ func (s *MessagesService) DownloadOriginal(ctx context.Context, messageID int64,
 	return written, err
 }
 
+// ListAttachments lists the files attached to a message, in the order they appear in its
+// content, each with its number: the attachment GetAttachment and GetAttachmentPage take.
+// Numbers count from 1 and can have gaps, since a file that can't be served keeps its number
+// and is left out, so read each item's Attachment, never its index. A received or sent
+// message's numbers don't change; a draft's do as it's edited. A message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
+func (s *MessagesService) ListAttachments(ctx context.Context, messageID int64) (result []generated.MessageAttachment, err error) {
+	op := OperationInfo{
+		Service: "Messages", Operation: "ListMessageAttachments",
+		ResourceType: "message", IsMutation: false, ResourceID: messageID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().ListMessageAttachmentsWithResponse(ctx, messageID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the attachments of message %d", resp.StatusCode(), messageID))
+		}
+		result = *resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// GetAttachment describes a file attached to a message: its name, media type, size, page
+// count (nil for a file that is neither a PDF nor an image) and, for text/plain and text/csv,
+// its first 256 KB of text. attachment is the file's number, as ListAttachments gives
+// it; one it doesn't list is a not-found error. A file HEY can't read is a validation error
+// (password_protected, unreadable or too_large). A message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
+func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, attachment int32) (result *generated.GetMessageAttachmentResponseContent, err error) {
+	op := OperationInfo{
+		Service: "Messages", Operation: "GetMessageAttachment",
+		ResourceType: "attachment", IsMutation: false, ResourceID: int64(attachment),
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		if attachment < 1 {
+			return ErrUsage(fmt.Sprintf("attachments count from 1, not %d", attachment))
+		}
+		resp, rerr := s.client.genClient().GetMessageAttachmentWithResponse(ctx, messageID, attachment)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without attachment %d of message %d", resp.StatusCode(), attachment, messageID))
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// GetAttachmentPage renders one page of a message's attachment as a JPEG no larger than
+// 1568 pixels on its long edge, base64-encoded in the result's Image. attachment is the
+// file's number, as GetAttachment takes it; page counts from 1 and must be no more than
+// the page count GetAttachment reports, and an image has one page. A file HEY can't render
+// is a validation error whose reason is the one HEY gives (password_protected, unreadable,
+// unsupported or too_large).
+func (s *MessagesService) GetAttachmentPage(ctx context.Context, messageID int64, attachment, page int32) (result *generated.GetMessageAttachmentPageResponseContent, err error) {
+	op := OperationInfo{
+		Service: "Messages", Operation: "GetMessageAttachmentPage",
+		ResourceType: "attachment_page", IsMutation: false, ResourceID: int64(page),
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		if attachment < 1 || page < 1 {
+			return ErrUsage(fmt.Sprintf("attachments and pages count from 1, not attachment %d page %d", attachment, page))
+		}
+		resp, rerr := s.client.genClient().GetMessageAttachmentPageWithResponse(ctx, messageID, attachment, page)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without page %d of attachment %d of message %d", resp.StatusCode(), page, attachment, messageID))
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
 // Delete trashes one message by its entry ID, as Get or Topics().GetEntries reports
 // it. Other active messages remain in the thread. The thread goes to the trash too
 // when the message is its only entry, or when the thread is active and this was its

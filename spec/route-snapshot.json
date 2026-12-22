@@ -1440,6 +1440,10 @@
     "path": "/calendar/events/{event_id}/occurrences/{occurrence_id}/move"
   },
   {
+    "method": "POST",
+    "path": "/calendar/events/{event_id}/occurrences/{occurrence_id}/outbound_replies"
+  },
+  {
     "method": "DELETE",
     "path": "/calendar/events/{event_id}/occurrences/{occurrence}"
   },
@@ -4049,6 +4053,18 @@
   },
   {
     "method": "GET",
+    "path": "/messages/{message_id}/attachments"
+  },
+  {
+    "method": "GET",
+    "path": "/messages/{message_id}/attachments/{attachment_id}/pages/{id}"
+  },
+  {
+    "method": "GET",
+    "path": "/messages/{message_id}/attachments/{id}"
+  },
+  {
+    "method": "GET",
     "path": "/messages/{message_id}/original"
   },
   {
@@ -4910,10 +4926,6 @@
   {
     "method": "POST",
     "path": "/postings/trash"
-  },
-  {
-    "method": "GET",
-    "path": "/postings/trash/new"
   },
   {
     "method": "POST",
@@ -6002,10 +6014,6 @@
   {
     "method": "POST",
     "path": "/topics/{topic_id}/removal"
-  },
-  {
-    "method": "GET",
-    "path": "/topics/{topic_id}/removal/new"
   },
   {
     "method": "GET",

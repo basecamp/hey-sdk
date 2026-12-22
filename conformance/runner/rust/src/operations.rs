@@ -463,6 +463,31 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .get(int64_param(path, "messageId"))
                 .await?,
         ),
+        "ListMessageAttachments" => json(
+            client
+                .messages()
+                .list_attachments(int64_param(path, "messageId"))
+                .await?,
+        ),
+        "GetMessageAttachment" => json(
+            client
+                .messages()
+                .get_attachment(
+                    int64_param(path, "messageId"),
+                    int32_param(path, "attachment"),
+                )
+                .await?,
+        ),
+        "GetMessageAttachmentPage" => json(
+            client
+                .messages()
+                .get_attachment_page(
+                    int64_param(path, "messageId"),
+                    int32_param(path, "attachment"),
+                    int32_param(path, "page"),
+                )
+                .await?,
+        ),
         "CreateMessage" => json(client.messages().create(&message_body(body)).await?),
         "UpdateMessage" => json(
             client

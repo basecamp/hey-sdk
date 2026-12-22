@@ -1,0 +1,142 @@
+[
+  {
+    "name": "Listing a message's attachments keeps each one's number, gaps included",
+    "operation": "ListMessageAttachments",
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": [
+          { "attachment": 1, "filename": "invoice.pdf", "content_type": "application/pdf", "byte_size": 52000 },
+          { "attachment": 3, "filename": "notes.txt", "content_type": "text/plain", "byte_size": 300 }
+        ]
+      }
+    ],
+    "assertions": [
+      { "type": "requestMethod", "expected": "GET" },
+      { "type": "requestPath", "expected": "/messages/42/attachments" },
+      { "type": "noError" },
+      { "type": "responseBody", "path": "1.attachment", "expected": 3 },
+      { "type": "responseBody", "path": "1.filename", "expected": "notes.txt" }
+    ],
+    "tags": ["messages", "attachments"]
+  },
+  {
+    "name": "Describing an attachment reads it by its position under its message",
+    "operation": "GetMessageAttachment",
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachment}",
+    "pathParams": { "messageId": 42, "attachment": 1 },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": { "filename": "invoice.pdf", "content_type": "application/pdf", "byte_size": 52000, "page_count": 3 }
+      }
+    ],
+    "assertions": [
+      { "type": "requestMethod", "expected": "GET" },
+      { "type": "requestPath", "expected": "/messages/42/attachments/1" },
+      { "type": "noError" },
+      { "type": "responseBody", "path": "filename", "expected": "invoice.pdf" },
+      { "type": "responseBody", "path": "byte_size", "expected": 52000 },
+      { "type": "responseBody", "path": "page_count", "expected": 3 }
+    ],
+    "tags": ["messages", "attachments"]
+  },
+  {
+    "name": "A text attachment carries its text and no page count",
+    "operation": "GetMessageAttachment",
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachment}",
+    "pathParams": { "messageId": 42, "attachment": 1 },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "filename": "notes.txt",
+          "content_type": "text/plain",
+          "byte_size": 300000,
+          "page_count": null,
+          "text": "Hello",
+          "text_truncated": true
+        }
+      }
+    ],
+    "assertions": [
+      { "type": "noError" },
+      { "type": "responseBody", "path": "text", "expected": "Hello" },
+      { "type": "responseBody", "path": "text_truncated", "expected": true }
+    ],
+    "tags": ["messages", "attachments"]
+  },
+  {
+    "name": "Rendering an attachment's page reads it by its number and answers a base64 JPEG",
+    "operation": "GetMessageAttachmentPage",
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+    "pathParams": { "messageId": 42, "attachment": 1, "page": 2 },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": { "page": 2, "page_count": 3, "content_type": "image/jpeg", "image": "/9j/4AAQSkZJRg==" }
+      }
+    ],
+    "assertions": [
+      { "type": "requestMethod", "expected": "GET" },
+      { "type": "requestPath", "expected": "/messages/42/attachments/1/pages/2" },
+      { "type": "noError" },
+      { "type": "responseBody", "path": "page", "expected": 2 },
+      { "type": "responseBody", "path": "content_type", "expected": "image/jpeg" },
+      { "type": "responseBody", "path": "image", "expected": "/9j/4AAQSkZJRg==" }
+    ],
+    "tags": ["messages", "attachments"]
+  },
+  {
+    "name": "A page HEY can't render is a validation error, not retried",
+    "operation": "GetMessageAttachmentPage",
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+    "pathParams": { "messageId": 42, "attachment": 1, "page": 1 },
+    "mockResponses": [{ "status": 422, "body": { "error": "password_protected" } }],
+    "assertions": [
+      { "type": "errorCode", "expected": "validation" },
+      { "type": "statusCode", "expected": 422 },
+      { "type": "requestCount", "expected": 1 }
+    ],
+    "configOverrides": { "maxRetries": 3 },
+    "tags": ["messages", "attachments", "errors"]
+  },
+  {
+    "name": "An attachment of a message in Spam is forbidden",
+    "operation": "GetMessageAttachment",
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachment}",
+    "pathParams": { "messageId": 42, "attachment": 1 },
+    "mockResponses": [{ "status": 403, "body": { "error": "spam" } }],
+    "assertions": [
+      { "type": "errorCode", "expected": "forbidden" },
+      { "type": "statusCode", "expected": 403 },
+      { "type": "requestCount", "expected": 1 }
+    ],
+    "tags": ["messages", "attachments", "errors"]
+  },
+  {
+    "name": "A busy renderer is waited out: 503 is retried",
+    "operation": "GetMessageAttachmentPage",
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+    "pathParams": { "messageId": 42, "attachment": 1, "page": 1 },
+    "mockResponses": [
+      { "status": 503, "headers": { "Retry-After": "0" } },
+      { "status": 200, "body": { "page": 1, "page_count": 1, "content_type": "image/jpeg", "image": "/9j/" } }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 2 },
+      { "type": "noError" }
+    ],
+    "configOverrides": { "maxRetries": 3 },
+    "tags": ["messages", "attachments", "retry"]
+  }
+]

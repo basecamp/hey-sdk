@@ -2416,6 +2416,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/{messageId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The files attached to a message, in the order they appear in its content, each with its
+         *     number: the attachment GetMessageAttachment and GetMessageAttachmentPage take. Numbers
+         *     count from 1, and a file that appears twice takes two. They can have gaps: a file since
+         *     purged, or one the message doesn't hold, keeps its number and is left out of the list, so
+         *     read each item's attachment, never its index. A received or sent message's numbers don't
+         *     change; a draft's do as it's edited, each naming the file in that place now. A message whose sender the caller hasn't screened in, or one in Spam, is
+         *     forbidden ({"error": "not_screened_in"} or {"error": "spam"}).
+         */
+        get: operations["ListMessageAttachments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{messageId}/attachments/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A file attached to a message: what it is, how many pages it has, and, for plain text and
+         *     CSV, its text. attachment is the file's number, as ListMessageAttachments gives it; a
+         *     number it doesn't list is not found. A message whose sender the caller hasn't screened in, or one in Spam, is forbidden
+         *     ({"error": "not_screened_in"} or {"error": "spam"}). A file HEY
+         *     can't read answers 422 with {"error": ...}: "password_protected", "unreadable" or
+         *     "too_large". A PDF's pages are counted by the renderer, which answers 503 with
+         *     Retry-After while it's busy; that is retried.
+         */
+        get: operations["GetMessageAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{messageId}/attachments/{attachment}/pages/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+         *     long edge: a PDF's page, or an image (page 1 only). attachment is the file's number, as
+         *     GetMessageAttachment takes it. page counts from 1 and must be no more than the
+         *     attachment's page count; one past it is not found. A file HEY can't render answers 422
+         *     with {"error": ...}: "password_protected", "unreadable", "unsupported" (not a PDF or an
+         *     image) or "too_large". Rendering is limited per caller (429) and answers 503 with
+         *     Retry-After while the renderer is busy; both are retried. Screening and Spam refuse it as
+         *     GetMessageAttachment does.
+         */
+        get: operations["GetMessageAttachmentPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/{messageId}/edit.json": {
         parameters: {
             query?: never;
@@ -5453,6 +5529,39 @@ export interface components {
         GetImboxSeenResponseContent: components["schemas"]["BoxShowResponse"];
         GetJournalEntryResponseContent: components["schemas"]["Recording"];
         GetLaterboxResponseContent: components["schemas"]["BoxShowResponse"];
+        GetMessageAttachmentPageResponseContent: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            page_count: number;
+            /** @description The image's media type: image/jpeg. */
+            content_type: string;
+            /**
+             * @description The page image, base64-encoded (standard alphabet, padded). A string rather than a
+             *     binary body, since every SDK reads an operation's 2xx as JSON or a download.
+             */
+            image: string;
+        };
+        GetMessageAttachmentResponseContent: {
+            /** @description The file's name, as its sender gave it. */
+            filename: string;
+            content_type: string;
+            /** Format: int64 */
+            byte_size: number | bigint;
+            /**
+             * Format: int32
+             * @description How many pages GetMessageAttachmentPage can render: a PDF's page count, 1 for an
+             *     image, null for any other kind of file. HEY always sends it.
+             */
+            page_count?: number | null;
+            /**
+             * @description The file's text, for text/plain and text/csv only: the first 256 KB as UTF-8, with
+             *     invalid bytes replaced.
+             */
+            text?: string;
+            /** @description True when text stops short of the whole file. */
+            text_truncated?: boolean;
+        };
         GetMessageEditResponseContent: components["schemas"]["MessageEditState"];
         GetMessageResponseContent: components["schemas"]["Message"];
         GetMyClearancesResponseContent: components["schemas"]["ClearanceListResponse"];
@@ -5625,6 +5734,7 @@ export interface components {
         ListEntryIcalEventsResponseContent: components["schemas"]["EntryIcalEvent"][];
         ListInboundRedeliveriesResponseContent: components["schemas"]["InboundRedeliveriesResponse"];
         ListJournalEntriesResponseContent: components["schemas"]["Recording"][];
+        ListMessageAttachmentsResponseContent: components["schemas"]["MessageAttachment"][];
         ListNotificationBellsResponseContent: components["schemas"]["NotificationBellsResponse"];
         ListPublicationsResponseContent: components["schemas"]["PublicationsResponse"];
         ListRecyclablesResponseContent: components["schemas"]["RecyclablesResponse"];
@@ -5738,6 +5848,34 @@ export interface components {
             directly?: string[];
             copied?: string[];
             blindcopied?: string[];
+        };
+        /** @description One file attached to a message, as ListMessageAttachments lists it. */
+        MessageAttachment: {
+            /**
+             * Format: int32
+             * @description The file's number in the message, counting from 1. Not its index in the list, which
+             *     leaves out files that can't be served.
+             */
+            attachment: number;
+            /** @description The file's name, as its sender gave it. */
+            filename: string;
+            content_type: string;
+            /** Format: int64 */
+            byte_size: number | bigint;
+        };
+        /**
+         * @description HEY won't serve a message's files: 403 {"error": "not_screened_in"} when the caller hasn't
+         *     screened its sender in, {"error": "spam"} when it's in Spam. Any other 403 has no error.
+         */
+        MessageAttachmentForbiddenErrorResponseContent: {
+            error?: string;
+        };
+        /**
+         * @description A file HEY can't read or render: 422 {"error": "password_protected"}, "unreadable",
+         *     "too_large", or, for a page, "unsupported".
+         */
+        MessageAttachmentUnreadableErrorResponseContent: {
+            error: string;
         };
         /** @description MessageDraft — a prefilled compose payload (forward, reply). Unsent, so it has no id. */
         MessageDraft: {
@@ -15243,6 +15381,231 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ListMessageAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListMessageAttachments 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMessageAttachmentsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description MessageAttachmentForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachmentForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetMessageAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: number | bigint;
+                /** @description The file's number in the message, as ListMessageAttachments gives it. */
+                attachment: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetMessageAttachment 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetMessageAttachmentResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description MessageAttachmentForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachmentForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description MessageAttachmentUnreadableError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachmentUnreadableErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetMessageAttachmentPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: number | bigint;
+                /** @description The file's number in the message, as ListMessageAttachments gives it. */
+                attachment: number;
+                /** @description The page to render, counting from 1. */
+                page: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetMessageAttachmentPage 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetMessageAttachmentPageResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description MessageAttachmentForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachmentForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description MessageAttachmentUnreadableError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachmentUnreadableErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

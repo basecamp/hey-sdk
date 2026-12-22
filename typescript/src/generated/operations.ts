@@ -3444,6 +3444,99 @@ export const operationMetadata = {
     "actingSender": true,
     "actingUser": false
   },
+  "ListMessageAttachments": {
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments",
+    "parameters": [
+      {
+        "name": "messageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetMessageAttachment": {
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachment}",
+    "parameters": [
+      {
+        "name": "messageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "attachment",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetMessageAttachmentPage": {
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+    "parameters": [
+      {
+        "name": "messageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "attachment",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetMessageEdit": {
     "method": "GET",
     "path": "/messages/{messageId}/edit.json",
@@ -7175,6 +7268,40 @@ export class GeneratedOperations {
    * message again. The client must not retry it. */
   updateMessage(input: OperationInput<"UpdateMessage">, options?: RequestOptions): Promise<OperationResponse<"UpdateMessage">> {
     return this.transport.execute("UpdateMessage", input, options);
+  }
+
+  /** The files attached to a message, in the order they appear in its content, each with its
+   * number: the attachment GetMessageAttachment and GetMessageAttachmentPage take. Numbers
+   * count from 1, and a file that appears twice takes two. They can have gaps: a file since
+   * purged, or one the message doesn't hold, keeps its number and is left out of the list, so
+   * read each item's attachment, never its index. A received or sent message's numbers don't
+   * change; a draft's do as it's edited, each naming the file in that place now. A message whose sender the caller hasn't screened in, or one in Spam, is
+   * forbidden ({"error": "not_screened_in"} or {"error": "spam"}). */
+  listMessageAttachments(input: OperationInput<"ListMessageAttachments">, options?: RequestOptions): Promise<OperationResponse<"ListMessageAttachments">> {
+    return this.transport.execute("ListMessageAttachments", input, options);
+  }
+
+  /** A file attached to a message: what it is, how many pages it has, and, for plain text and
+   * CSV, its text. attachment is the file's number, as ListMessageAttachments gives it; a
+   * number it doesn't list is not found. A message whose sender the caller hasn't screened in, or one in Spam, is forbidden
+   * ({"error": "not_screened_in"} or {"error": "spam"}). A file HEY
+   * can't read answers 422 with {"error": ...}: "password_protected", "unreadable" or
+   * "too_large". A PDF's pages are counted by the renderer, which answers 503 with
+   * Retry-After while it's busy; that is retried. */
+  getMessageAttachment(input: OperationInput<"GetMessageAttachment">, options?: RequestOptions): Promise<OperationResponse<"GetMessageAttachment">> {
+    return this.transport.execute("GetMessageAttachment", input, options);
+  }
+
+  /** One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+   * long edge: a PDF's page, or an image (page 1 only). attachment is the file's number, as
+   * GetMessageAttachment takes it. page counts from 1 and must be no more than the
+   * attachment's page count; one past it is not found. A file HEY can't render answers 422
+   * with {"error": ...}: "password_protected", "unreadable", "unsupported" (not a PDF or an
+   * image) or "too_large". Rendering is limited per caller (429) and answers 503 with
+   * Retry-After while the renderer is busy; both are retried. Screening and Spam refuse it as
+   * GetMessageAttachment does. */
+  getMessageAttachmentPage(input: OperationInput<"GetMessageAttachmentPage">, options?: RequestOptions): Promise<OperationResponse<"GetMessageAttachmentPage">> {
+    return this.transport.execute("GetMessageAttachmentPage", input, options);
   }
 
   /** A draft's editable state: content, recipients and scheduled delivery as the

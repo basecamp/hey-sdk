@@ -1,6 +1,6 @@
 {
   "source": "haystack",
-  "sha": "d65d7e67f0ec4af614b8e673120c047e23607820",
-  "date": "2026-12-14",
+  "sha": "6547ec01c2501f0093f2213bc93bf81c12facfbf",
+  "date": "2026-12-21",
   "notes": "Pinned from haystack master. Update with: make provenance-sync"
 }

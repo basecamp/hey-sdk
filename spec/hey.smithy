@@ -139,7 +139,7 @@ enum TimeFormat {
 @httpBearerAuth
 @heyAccountScope(query: "filtered_account_id")
 service HEY {
-    version: "2026-12-14"
+    version: "2026-12-21"
     operations: [
         // Identity (4 MVP)
         GetIdentity
@@ -209,6 +209,9 @@ service HEY {
         // Messages (3 MVP)
         GetMessage
         DownloadMessageOriginal
+        ListMessageAttachments
+        GetMessageAttachment
+        GetMessageAttachmentPage
         CreateMessage
         UpdateMessage
         DeleteMessage
@@ -3284,6 +3287,179 @@ structure DownloadMessageOriginalOutput {
 /// An email's RFC 822 source.
 @mediaType("message/rfc822")
 blob MessageOriginal
+
+/// The files attached to a message, in the order they appear in its content, each with its
+/// number: the attachment GetMessageAttachment and GetMessageAttachmentPage take. Numbers
+/// count from 1, and a file that appears twice takes two. They can have gaps: a file since
+/// purged, or one the message doesn't hold, keeps its number and is left out of the list, so
+/// read each item's attachment, never its index. A received or sent message's numbers don't
+/// change; a draft's do as it's edited, each naming the file in that place now. A message whose sender the caller hasn't screened in, or one in Spam, is
+/// forbidden ({"error": "not_screened_in"} or {"error": "spam"}).
+@readonly
+@http(method: "GET", uri: "/messages/{messageId}/attachments")
+@tags(["Messages"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation ListMessageAttachments {
+    input: ListMessageAttachmentsInput
+    output: ListMessageAttachmentsOutput
+    errors: [UnauthorizedError, MessageAttachmentForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// HEY won't serve a message's files: 403 {"error": "not_screened_in"} when the caller hasn't
+/// screened its sender in, {"error": "spam"} when it's in Spam. Any other 403 has no error.
+@error("client")
+@httpError(403)
+structure MessageAttachmentForbiddenError {
+    error: String
+}
+
+/// A file HEY can't read or render: 422 {"error": "password_protected"}, "unreadable",
+/// "too_large", or, for a page, "unsupported".
+@error("client")
+@httpError(422)
+structure MessageAttachmentUnreadableError {
+    @required
+    error: String
+}
+
+structure ListMessageAttachmentsInput {
+    @httpLabel
+    @required
+    messageId: Long
+}
+
+structure ListMessageAttachmentsOutput {
+    @required
+    attachments: MessageAttachmentList
+}
+
+list MessageAttachmentList {
+    member: MessageAttachment
+}
+
+/// One file attached to a message, as ListMessageAttachments lists it.
+structure MessageAttachment {
+    /// The file's number in the message, counting from 1. Not its index in the list, which
+    /// leaves out files that can't be served.
+    @required
+    attachment: Integer
+
+    /// The file's name, as its sender gave it.
+    @required
+    filename: String
+
+    @required
+    content_type: String
+
+    @required
+    byte_size: Long
+}
+
+/// A file attached to a message: what it is, how many pages it has, and, for plain text and
+/// CSV, its text. attachment is the file's number, as ListMessageAttachments gives it; a
+/// number it doesn't list is not found. A message whose sender the caller hasn't screened in, or one in Spam, is forbidden
+/// ({"error": "not_screened_in"} or {"error": "spam"}). A file HEY
+/// can't read answers 422 with {"error": ...}: "password_protected", "unreadable" or
+/// "too_large". A PDF's pages are counted by the renderer, which answers 503 with
+/// Retry-After while it's busy; that is retried.
+@readonly
+@http(method: "GET", uri: "/messages/{messageId}/attachments/{attachment}")
+@tags(["Messages"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetMessageAttachment {
+    input: GetMessageAttachmentInput
+    output: GetMessageAttachmentOutput
+    errors: [UnauthorizedError, MessageAttachmentForbiddenError, NotFoundError, MessageAttachmentUnreadableError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetMessageAttachmentInput {
+    @httpLabel
+    @required
+    messageId: Long
+
+    /// The file's number in the message, as ListMessageAttachments gives it.
+    @httpLabel
+    @required
+    attachment: Integer
+}
+
+structure GetMessageAttachmentOutput {
+    /// The file's name, as its sender gave it.
+    @required
+    filename: String
+
+    @required
+    content_type: String
+
+    @required
+    byte_size: Long
+
+    /// How many pages GetMessageAttachmentPage can render: a PDF's page count, 1 for an
+    /// image, null for any other kind of file. HEY always sends it.
+    @heyNullable
+    page_count: Integer
+
+    /// The file's text, for text/plain and text/csv only: the first 256 KB as UTF-8, with
+    /// invalid bytes replaced.
+    text: String
+
+    /// True when text stops short of the whole file.
+    text_truncated: Boolean
+}
+
+/// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+/// long edge: a PDF's page, or an image (page 1 only). attachment is the file's number, as
+/// GetMessageAttachment takes it. page counts from 1 and must be no more than the
+/// attachment's page count; one past it is not found. A file HEY can't render answers 422
+/// with {"error": ...}: "password_protected", "unreadable", "unsupported" (not a PDF or an
+/// image) or "too_large". Rendering is limited per caller (429) and answers 503 with
+/// Retry-After while the renderer is busy; both are retried. Screening and Spam refuse it as
+/// GetMessageAttachment does.
+@readonly
+@http(method: "GET", uri: "/messages/{messageId}/attachments/{attachment}/pages/{page}")
+@tags(["Messages"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetMessageAttachmentPage {
+    input: GetMessageAttachmentPageInput
+    output: GetMessageAttachmentPageOutput
+    errors: [UnauthorizedError, MessageAttachmentForbiddenError, NotFoundError, MessageAttachmentUnreadableError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetMessageAttachmentPageInput {
+    @httpLabel
+    @required
+    messageId: Long
+
+    /// The file's number in the message, as ListMessageAttachments gives it.
+    @httpLabel
+    @required
+    attachment: Integer
+
+    /// The page to render, counting from 1.
+    @httpLabel
+    @required
+    page: Integer
+}
+
+structure GetMessageAttachmentPageOutput {
+    @required
+    page: Integer
+
+    @required
+    page_count: Integer
+
+    /// The image's media type: image/jpeg.
+    @required
+    content_type: String
+
+    /// The page image, base64-encoded (standard alphabet, padded). A string rather than a
+    /// binary body, since every SDK reads an operation's 2xx as JSON or a download.
+    @required
+    image: String
+}
 
 /// Create a new message (start a new topic).
 /// The acting sender ID must be included; the Go SDK resolves this automatically.

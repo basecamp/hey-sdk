@@ -152,6 +152,46 @@ describe("HEY transport", () => {
       path: { topicId: 9 },
     })).rejects.toMatchObject({ code: "not_found" });
   });
+  it("lists a message's attachments, describes one by its position and renders a page of it", async () => {
+    const m = mock([
+      json([
+        { attachment: 1, filename: "invoice.pdf", content_type: "application/pdf", byte_size: 52000 },
+        { attachment: 2, filename: "notes.txt", content_type: "text/plain", byte_size: 300000 },
+      ]),
+      json({ filename: "invoice.pdf", content_type: "application/pdf", byte_size: 52000, page_count: 3 }),
+      json({ filename: "notes.txt", content_type: "text/plain", byte_size: 300000, page_count: null, text: "Hello", text_truncated: true }),
+      json({ page: 2, page_count: 3, content_type: "image/jpeg", image: "/9j/4AAQSkZJRg==" }),
+    ]);
+    const client = new HeyClient({ token: "secret", fetch: m.fetch });
+
+    const listed = await client.listMessageAttachments({ path: { messageId: 42 } });
+    expect(listed.data?.map((a) => [a.attachment, a.filename])).toEqual([[1, "invoice.pdf"], [2, "notes.txt"]]);
+    const pdf = await client.getMessageAttachment({ path: { messageId: 42, attachment: 1 } });
+    expect(pdf.data).toEqual({ filename: "invoice.pdf", content_type: "application/pdf", byte_size: 52000, page_count: 3 });
+    const text = await client.getMessageAttachment({ path: { messageId: 42, attachment: 2 } });
+    expect(text.data).toMatchObject({ page_count: null, text: "Hello", text_truncated: true });
+    const page = await client.getMessageAttachmentPage({ path: { messageId: 42, attachment: 1, page: 2 } });
+    expect(page.data).toEqual({ page: 2, page_count: 3, content_type: "image/jpeg", image: "/9j/4AAQSkZJRg==" });
+
+    expect(m.requests.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
+      "GET /messages/42/attachments",
+      "GET /messages/42/attachments/1",
+      "GET /messages/42/attachments/2",
+      "GET /messages/42/attachments/1/pages/2",
+    ]);
+  });
+  it("says why HEY can't render an attachment's page, and refuses one in Spam", async () => {
+    const m = mock([json({ error: "password_protected" }, 422), json({ error: "spam" }, 403)]);
+    const client = new HeyClient({ token: "secret", fetch: m.fetch });
+    const attachment = { messageId: 42, attachment: 1 };
+
+    await expect(client.getMessageAttachmentPage({ path: { ...attachment, page: 1 } })).rejects.toMatchObject({
+      code: "validation",
+      httpStatus: 422,
+      fieldErrors: [{ message: "password_protected" }],
+    });
+    await expect(client.getMessageAttachment({ path: attachment })).rejects.toMatchObject({ code: "forbidden", httpStatus: 403 });
+  });
   it("reports an inaccessible topic when renaming", async () => {
     const m = mock([json({}, 404)]);
     await expect(new HeyClient({ token: "secret", fetch: m.fetch }).renameTopic({

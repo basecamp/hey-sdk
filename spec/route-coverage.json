@@ -581,6 +581,16 @@
   },
   {
     "method": "GET",
+    "operationId": "GetMessageAttachment",
+    "path": "/messages/{messageId}/attachments/{attachment}"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetMessageAttachmentPage",
+    "path": "/messages/{messageId}/attachments/{attachment}/pages/{page}"
+  },
+  {
+    "method": "GET",
     "operationId": "GetMessageEdit",
     "path": "/messages/{messageId}/edit.json"
   },
@@ -808,6 +818,11 @@
     "method": "GET",
     "operationId": "ListJournalEntries",
     "path": "/calendar/journal_entries"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListMessageAttachments",
+    "path": "/messages/{messageId}/attachments"
   },
   {
     "method": "GET",

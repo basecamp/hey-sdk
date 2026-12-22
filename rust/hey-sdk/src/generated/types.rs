@@ -3713,6 +3713,66 @@ pub type GetJournalEntryResponseContent = Recording;
 
 pub type GetLaterboxResponseContent = BoxShowResponse;
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetMessageAttachmentPageResponseContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub page: i32,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub page_count: i32,
+    /// The image's media type: image/jpeg.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub content_type: String,
+    /// The page image, base64-encoded (standard alphabet, padded). A string rather than a
+    /// binary body, since every SDK reads an operation's 2xx as JSON or a download.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub image: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetMessageAttachmentResponseContent {
+    /// The file's name, as its sender gave it.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub filename: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub content_type: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub byte_size: i64,
+    /// How many pages GetMessageAttachmentPage can render: a PDF's page count, 1 for an
+    /// image, null for any other kind of file. HEY always sends it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_count: Option<i32>,
+    /// The file's text, for text/plain and text/csv only: the first 256 KB as UTF-8, with
+    /// invalid bytes replaced.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// True when text stops short of the whole file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_truncated: Option<bool>,
+}
+
 pub type GetMessageEditResponseContent = MessageEditState;
 
 pub type GetMessageResponseContent = Message;
@@ -4160,6 +4220,8 @@ pub type ListInboundRedeliveriesResponseContent = InboundRedeliveriesResponse;
 
 pub type ListJournalEntriesResponseContent = Vec<Recording>;
 
+pub type ListMessageAttachmentsResponseContent = Vec<MessageAttachment>;
+
 pub type ListNotificationBellsResponseContent = NotificationBellsResponse;
 
 pub type ListPublicationsResponseContent = PublicationsResponse;
@@ -4327,6 +4389,56 @@ pub struct MessageAddressed {
     pub copied: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blindcopied: Option<Vec<String>>,
+}
+
+/// One file attached to a message, as ListMessageAttachments lists it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct MessageAttachment {
+    /// The file's number in the message, counting from 1. Not its index in the list, which
+    /// leaves out files that can't be served.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub attachment: i32,
+    /// The file's name, as its sender gave it.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub filename: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub content_type: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub byte_size: i64,
+}
+
+/// HEY won't serve a message's files: 403 {"error": "not_screened_in"} when the caller hasn't
+/// screened its sender in, {"error": "spam"} when it's in Spam. Any other 403 has no error.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct MessageAttachmentForbiddenErrorResponseContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// A file HEY can't read or render: 422 {"error": "password_protected"}, "unreadable",
+/// "too_large", or, for a page, "unsupported".
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct MessageAttachmentUnreadableErrorResponseContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub error: String,
 }
 
 /// MessageDraft — a prefilled compose payload (forward, reply). Unsent, so it has no id.

@@ -323,6 +323,9 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         }
 
         "GetMessage" -> asJson(client.messages.get(path.int64("messageId")))
+        "ListMessageAttachments" -> asJson(client.messages.listAttachments(path.int64("messageId")))
+        "GetMessageAttachment" -> asJson(client.messages.getAttachment(path.int64("messageId"), path.int32("attachment")))
+        "GetMessageAttachmentPage" -> asJson(client.messages.getAttachmentPage(path.int64("messageId"), path.int32("attachment"), path.int32("page")))
         "CreateMessage" -> asJson(client.messages.create(messageBody(body)))
         "UpdateMessage" -> asJson(client.messages.update(path.int64("messageId"), messageBody(body)))
         "DeleteMessage" -> {

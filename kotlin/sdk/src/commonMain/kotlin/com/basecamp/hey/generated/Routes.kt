@@ -2422,6 +2422,51 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /messages/{messageId}/attachments/{attachment}` */
+    val GET_MESSAGE_ATTACHMENT: Route = Route(
+        id = "GetMessageAttachment",
+        service = "Messages",
+        method = Method.GET,
+        path = "/messages/{messageId}/attachments/{attachment}",
+        pattern = "/messages/{messageId}/attachments/{attachment}",
+        resource = "Messages",
+        resourceType = "attachment",
+        params = listOf(
+            RouteParam("messageId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("attachment", ParamRole.RECORDING, ParamKind.INT32),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /messages/{messageId}/attachments/{attachment}/pages/{page}` */
+    val GET_MESSAGE_ATTACHMENT_PAGE: Route = Route(
+        id = "GetMessageAttachmentPage",
+        service = "Messages",
+        method = Method.GET,
+        path = "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+        pattern = "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+        resource = "Messages",
+        resourceType = "attachment_page",
+        params = listOf(
+            RouteParam("messageId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("attachment", ParamRole.PARENT, ParamKind.INT32),
+            RouteParam("page", ParamRole.RECORDING, ParamKind.INT32),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /messages/{messageId}/edit.json` */
     val GET_MESSAGE_EDIT: Route = Route(
         id = "GetMessageEdit",
@@ -3338,6 +3383,27 @@ object Routes {
         html = false,
         emptyOn = emptyList(),
         pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /messages/{messageId}/attachments` */
+    val LIST_MESSAGE_ATTACHMENTS: Route = Route(
+        id = "ListMessageAttachments",
+        service = "Messages",
+        method = Method.GET,
+        path = "/messages/{messageId}/attachments",
+        pattern = "/messages/{messageId}/attachments",
+        resource = "Messages",
+        resourceType = "message",
+        params = listOf(
+            RouteParam("messageId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
@@ -5133,6 +5199,8 @@ object Routes {
         GET_JOURNAL_ENTRY,
         GET_LATERBOX,
         GET_MESSAGE,
+        GET_MESSAGE_ATTACHMENT,
+        GET_MESSAGE_ATTACHMENT_PAGE,
         GET_MESSAGE_EDIT,
         GET_MY_CLEARANCES,
         GET_NAVIGATION,
@@ -5179,6 +5247,7 @@ object Routes {
         LIST_ENTRY_ICAL_EVENTS,
         LIST_INBOUND_REDELIVERIES,
         LIST_JOURNAL_ENTRIES,
+        LIST_MESSAGE_ATTACHMENTS,
         LIST_NOTIFICATION_BELLS,
         LIST_PUBLICATIONS,
         LIST_RECYCLABLES,

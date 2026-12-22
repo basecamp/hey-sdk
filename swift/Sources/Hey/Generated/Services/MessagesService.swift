@@ -98,6 +98,46 @@ public final class MessagesService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// A file attached to a message: what it is, how many pages it has, and, for plain text and
+    /// CSV, its text. attachment is the file's number, as ListMessageAttachments gives it; a
+    /// number it doesn't list is not found. A message whose sender the caller hasn't screened in, or one in Spam, is forbidden
+    /// ({"error": "not_screened_in"} or {"error": "spam"}). A file HEY
+    /// can't read answers 422 with {"error": ...}: "password_protected", "unreadable" or
+    /// "too_large". A PDF's pages are counted by the renderer, which answers 503 with
+    /// Retry-After while it's busy; that is retried.
+    ///
+    /// - Parameters:
+    ///   - messageId: The message ID
+    ///   - attachment: The attachment
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getAttachment(messageId: Int, attachment: Int32, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageAttachmentResponseContent {
+        var operation = try client.operation(Routes.getMessageAttachment, [messageId, attachment])
+        operation.resourceId(Int(attachment))
+        operation.requestOptions(requestOptions)
+        return try await client.send(operation)
+    }
+
+    /// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+    /// long edge: a PDF's page, or an image (page 1 only). attachment is the file's number, as
+    /// GetMessageAttachment takes it. page counts from 1 and must be no more than the
+    /// attachment's page count; one past it is not found. A file HEY can't render answers 422
+    /// with {"error": ...}: "password_protected", "unreadable", "unsupported" (not a PDF or an
+    /// image) or "too_large". Rendering is limited per caller (429) and answers 503 with
+    /// Retry-After while the renderer is busy; both are retried. Screening and Spam refuse it as
+    /// GetMessageAttachment does.
+    ///
+    /// - Parameters:
+    ///   - messageId: The message ID
+    ///   - attachment: The attachment
+    ///   - page: The page
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getAttachmentPage(messageId: Int, attachment: Int32, page: Int32, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageAttachmentPageResponseContent {
+        var operation = try client.operation(Routes.getMessageAttachmentPage, [messageId, attachment, page])
+        operation.resourceId(Int(page))
+        operation.requestOptions(requestOptions)
+        return try await client.send(operation)
+    }
+
     /// A draft's editable state: content, recipients and scheduled delivery as the
     /// composer would load them (GET /messages/{id}/edit).
     ///
@@ -106,6 +146,24 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     ///   - requestOptions: How this one call is sent: ``RequestOptions``
     public func getEdit(messageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageEditResponseContent {
         var operation = try client.operation(Routes.getMessageEdit, [messageId])
+        operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
+        return try await client.send(operation)
+    }
+
+    /// The files attached to a message, in the order they appear in its content, each with its
+    /// number: the attachment GetMessageAttachment and GetMessageAttachmentPage take. Numbers
+    /// count from 1, and a file that appears twice takes two. They can have gaps: a file since
+    /// purged, or one the message doesn't hold, keeps its number and is left out of the list, so
+    /// read each item's attachment, never its index. A received or sent message's numbers don't
+    /// change; a draft's do as it's edited, each naming the file in that place now. A message whose sender the caller hasn't screened in, or one in Spam, is
+    /// forbidden ({"error": "not_screened_in"} or {"error": "spam"}).
+    ///
+    /// - Parameters:
+    ///   - messageId: The message ID
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listAttachments(messageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> ListMessageAttachmentsResponseContent {
+        var operation = try client.operation(Routes.listMessageAttachments, [messageId])
         operation.resourceId(messageId)
         operation.requestOptions(requestOptions)
         return try await client.send(operation)
