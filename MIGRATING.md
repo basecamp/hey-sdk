@@ -39,8 +39,9 @@ are unchanged.
 - **Kotlin:** `SnippetsService.update`, `StickiesService.updateSticky` and
   `WorldService.updatePost` take nullable strings defaulting to `null`, and an edit's
   collection `summary = ""` now clears it. A call that passed `""` to leave a field passes
-  `null` or leaves the argument out. The JVM signatures changed, so a library compiled against
-  0.43.0 is recompiled.
+  `null` or leaves the argument out. The JVM signatures are unchanged (a nullable `String` is
+  the same type there), so a library compiled against 0.43.0 still links, and its `""` now
+  clears the field: find those calls whether or not you recompile.
 - **Swift:** `update(snippetId:name:content:)`, `updateSticky(stickyId:body:size:)` and
   `updatePost(token:subject:content:)` take `String?` defaulting to `nil`, and an edit's
   collection `summary: ""` now clears it. A call that passed `""` to leave a field passes `nil`
