@@ -1,11 +1,11 @@
 [versions]
-kotlin = "2.4.21"
-ktor = "3.6.1"
+kotlin = "2.5.0"
+ktor = "3.6.3"
 kotlinx-serialization = "1.13.0"
 kotlinx-coroutines = "1.11.0"
 # The native targets' platform bits (sdk/src/nativeMain): the local day, the caches' lock, and
 # the digests and random bytes the JVM takes from java.security.
-kotlinx-datetime = "0.8.0"
+kotlinx-datetime = "0.9.0"
 kotlinx-atomicfu = "0.33.0"
 kotlincrypto-hash = "0.8.0"
 kotlincrypto-random = "0.6.0"
