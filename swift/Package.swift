@@ -4,6 +4,17 @@
 // Sources/Hey.
 import PackageDescription
 
+// Three checks a later Swift language mode may turn on, held to now: a protocol used as a type is
+// written `any`, a member comes only from a module its file imports, and a weak capture is never
+// assigned. A compiler that predates one ignores it, and the distribution manifest leaves them out,
+// since they are for whoever changes this code and not for an app that builds it.
+let swiftSettings: [SwiftSetting] = [
+    .swiftLanguageMode(.v6),
+    .enableUpcomingFeature("ExistentialAny"),
+    .enableUpcomingFeature("MemberImportVisibility"),
+    .enableUpcomingFeature("ImmutableWeakCaptures"),
+]
+
 let package = Package(
     name: "Hey",
     platforms: [
@@ -17,24 +28,24 @@ let package = Package(
         .target(
             name: "Hey",
             path: "Sources/Hey",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: swiftSettings
         ),
         .executableTarget(
             name: "HeyGenerator",
             path: "Sources/HeyGenerator",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: swiftSettings
         ),
         .testTarget(
             name: "HeyTests",
             dependencies: ["Hey"],
             path: "Tests/HeyTests",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: swiftSettings
         ),
         .testTarget(
             name: "HeyGeneratorTests",
             dependencies: ["HeyGenerator"],
             path: "Tests/HeyGeneratorTests",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: swiftSettings
         ),
     ]
 )

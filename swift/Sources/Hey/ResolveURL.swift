@@ -6,6 +6,8 @@
 // from the spec's @heyResourceRoute traits); this file is only the matching algorithm, read over
 // the string's UTF-8 bytes with no URL library. It sends nothing, reads nothing and calls no hook.
 
+import Foundation
+
 /// What a URL turned out to be: the result of ``HeyClient/resolveURL(_:origins:)``.
 public enum ResolvedURL: Sendable, Equatable {
     /// The URL addresses a modeled read.

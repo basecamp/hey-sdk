@@ -4,6 +4,14 @@
 // package by its directory, and this one's directory is also called swift.
 import PackageDescription
 
+// The library's own settings: swift/Package.swift says what the three features hold.
+let swiftSettings: [SwiftSetting] = [
+    .swiftLanguageMode(.v6),
+    .enableUpcomingFeature("ExistentialAny"),
+    .enableUpcomingFeature("MemberImportVisibility"),
+    .enableUpcomingFeature("ImmutableWeakCaptures"),
+]
+
 let package = Package(
     name: "ConformanceRunner",
     platforms: [
@@ -19,13 +27,13 @@ let package = Package(
             name: "ConformanceSupport",
             dependencies: [.product(name: "Hey", package: "Hey")],
             path: "Sources/ConformanceSupport",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: swiftSettings
         ),
         .executableTarget(
             name: "ConformanceRunner",
             dependencies: ["ConformanceSupport", .product(name: "Hey", package: "Hey")],
             path: "Sources/ConformanceRunner",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: swiftSettings
         ),
         // The assertion helpers, and the library's own transport driven over a real loopback
         // connection: bounded bodies, refused redirects, cancellation.
@@ -33,7 +41,7 @@ let package = Package(
             name: "ConformanceSupportTests",
             dependencies: ["ConformanceSupport", .product(name: "Hey", package: "Hey")],
             path: "Tests/ConformanceSupportTests",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: swiftSettings
         ),
     ]
 )

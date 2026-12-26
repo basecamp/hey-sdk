@@ -106,7 +106,7 @@ public final class URLSessionTransport: Transport, @unchecked Sendable {
     /// What one task has read so far, and where its answer goes.
     fileprivate final class TaskState: @unchecked Sendable {
         let bodyLimit: @Sendable (Int, HTTPHeaders) -> Int?
-        var continuation: CheckedContinuation<HTTPResponse, Error>?
+        var continuation: CheckedContinuation<HTTPResponse, any Error>?
         var status = 0
         var headers = HTTPHeaders()
         var limit: Int?
@@ -304,7 +304,7 @@ public final class URLSessionTransport: Transport, @unchecked Sendable {
             }
         }
 
-        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
             guard let (state, timedOut, stalled) = finish(task), let continuation = state.continuation else { return }
             state.continuation = nil
             if let failure = state.sinkFailure {
