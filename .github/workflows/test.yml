@@ -250,9 +250,10 @@ jobs:
       - name: Compile a consumer with the oldest supported Kotlin
         run: make kt-consumer-check
 
-  # Linux on the oldest Swift the README promises, in the toolchain's own image, and macOS on the
-  # runner's Xcode. The library, its generator and the conformance runner build on both, and an
-  # app resolving the package from a tag is compiled on both.
+  # Linux on the oldest Swift the README promises, in the toolchain's own image, and macOS on two
+  # runners' default Xcodes: macos-15's, and that of GitHub's image for Xcode 27, whose compiler is
+  # nearer the one apps ship with today. The library, its generator and the conformance runner build
+  # on all three, and an app resolving the package from a tag is compiled on all three.
   test-swift:
     name: Swift Tests (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
@@ -268,6 +269,9 @@ jobs:
             container: swift:6.0-noble@sha256:cc93f1594d63122eff78133f799f7d45a441fa4c5193e164ecea6065fd448fdd
           - name: macOS
             os: macos-15
+            container: ''
+          - name: macOS, Xcode 27
+            os: xcode-27
             container: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

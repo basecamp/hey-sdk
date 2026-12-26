@@ -126,7 +126,7 @@ private struct DefaultSenderChoice: Encodable {
         case contactId = "contact_id"
     }
 
-    func encode(to encoder: Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         var sender = container.nestedContainer(keyedBy: CodingKeys.self, forKey: .identityDefaultSender)
         if let contactId {

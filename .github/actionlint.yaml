@@ -1,4 +1,9 @@
 # actionlint's rules for this repository. See https://github.com/rhysd/actionlint/blob/main/docs/config.md
+self-hosted-runner:
+  labels:
+    # GitHub's own image for Xcode 27, not a self-hosted runner: actionlint 1.7.12 predates its
+    # label and calls it unknown. Drop this once a release knows it.
+    - xcode-27
 paths:
   .github/workflows/**/*.yml:
     ignore:
