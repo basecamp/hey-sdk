@@ -18,7 +18,6 @@ import io.ktor.websocket.ChannelConfig
 import kotlinx.atomicfu.atomic
 import kotlinx.cinterop.*
 import platform.windows.DWORDVar
-import platform.windows.ERROR_INSUFFICIENT_BUFFER
 import platform.windows.GetLastError
 import platform.windows.SECURITY_FLAG_IGNORE_CERT_CN_INVALID
 import platform.windows.SECURITY_FLAG_IGNORE_CERT_DATE_INVALID
@@ -384,14 +383,15 @@ internal class WinHttpRequest(
      * @param headerId is header identifier.
      */
     private fun getHeader(headerId: Int): String = memScoped {
-        val dwSize = alloc<UIntVar>()
+        val dwSize = alloc<UIntVar> { value = 0u }
 
-        // Get header length
-        if (WinHttpQueryHeaders(hRequest, headerId.convert(), null, null, dwSize.ptr, null) == 0) {
-            val errorCode = GetLastError()
-            if (errorCode != ERROR_INSUFFICIENT_BUFFER.convert<UInt>()) {
-                throw getWinHttpException("Unable to query response headers length")
-            }
+        // Get header length: the call fails by design, for want of a buffer, and says the size it needs.
+        // Ktor told that failure from a real one by GetLastError, but the Kotlin runtime can run Win32
+        // calls of its own between two calls, a collection's among them, and leave 0 there, which threw
+        // away a whole response (VENDORED.md). The size says the same, and nothing overwrites it.
+        WinHttpQueryHeaders(hRequest, headerId.convert(), null, null, dwSize.ptr, null)
+        if (dwSize.value == 0u) {
+            throw getWinHttpException("Unable to query response headers length")
         }
 
         // Read header into buffer

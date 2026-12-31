@@ -36,7 +36,10 @@ Changed from Ktor's:
   timeout reaches WinHttp as -1 by saying so rather than by `Long.MAX_VALUE.toInt()` wrapping;
 - `DATA_AVAILABLE`'s byte count is read as the `DWORD` WinHttp hands it, not eight bytes;
 - a WebSocket send or shutdown that fails reports the error its WinHttp call returned, not the
-  thread's last error, which those calls do not set.
+  thread's last error, which those calls do not set;
+- a response's headers are read whatever the thread's last error says after the call that asks
+  their length, which fails by design: the length it gives tells it from a real failure
+  (`WinHttpRequest.getHeader`).
 
 The continuation and handle changes prevent crashes. Every operation registers its handlers in one map, keyed by status alone, so
 a request's or a WebSocket send's own handler and the shared `RequestError` one can both fire for
@@ -51,6 +54,13 @@ it until each handle's `HANDLE_CLOSING`: a WebSocket's receive that its close ca
 others, came back with a context already freed, and the process crashed reading it (a segmentation
 fault in mingwX64 tests of a WebSocket client built on this engine).
 
+Ktor told a header length's expected failure from a real one by `GetLastError`, in a native call
+of its own. The Kotlin runtime can make Win32 calls between the two, a collection's among them, and
+leave 0 there. Ktor then threw away a whole response the server had sent, as
+`IllegalStateException: Unable to query response headers length: Success. Error 0 (0x80070000)`,
+though the server had done what the request asked. Under Wine, with collections forced beside the
+requests, Ktor's code lost 27 of 120,000 responses and this one none of 120,000.
+
 Ktor tries to complete the WebSocket upgrade even after a 401. WinHTTP then throws an upgrade
 error before the transport hears that refusal. The plain request the transport asks next goes
 up with `Connection: Keep-Alive`, which HEY rejects with 400 before authentication. Returning
@@ -62,8 +72,9 @@ once a Ktor release resumes each operation once in `WinHttpRequest` and `WinHttp
 each handle's context until its `HANDLE_CLOSING`, returns refused upgrades as HTTP responses,
 sets a WebSocket's keepalive interval or lets a caller set it (Ktor's own engine keeps WinHttp's
 30 s), and sets each request's timeouts on its own handle, since the client's storage upload
-depends on its own. The last two changes in the list are corrections of what a failure reads
-and what memory a read touches; neither changes what a caller sees, so they don't hold the copy
+depends on its own, and reads a response's headers without asking `GetLastError` whether their
+length came. The changes to `DATA_AVAILABLE` and to a failed WebSocket send or shutdown are
+corrections of what memory a read touches and what a failure reads; neither changes what a caller sees, so they don't hold the copy
 back on their own.
 
 Left as Ktor has it: WinHttp answers a peer's pings and sends the keepalive itself, and hands
