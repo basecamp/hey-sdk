@@ -33,4 +33,21 @@ class VendoredWinHttpTest {
                 "resumes each operation once, drop the copy and HeyEngine's factory with it.",
         )
     }
+
+    // Read from the source, since the race it guards is lost one time in thousands, on Windows alone.
+    @Test
+    fun aHeadersLengthIsNotToldByTheThreadsLastError() {
+        val request = File("src/mingwMain/kotlin/com/basecamp/hey/winhttp/internal/WinHttpRequest.kt").readText()
+        val getHeader = assertNotNull(
+            Regex("""private fun getHeader\(.*?\n    \}\n""", RegexOption.DOT_MATCHES_ALL).find(request)?.value,
+            "WinHttpRequest reads a header in getHeader",
+        ).lines().filterNot { it.trim().startsWith("//") }
+
+        assertEquals(
+            emptyList(),
+            getHeader.filter { "GetLastError" in it },
+            "The Kotlin runtime can reset the last error between two native calls, which threw away whole " +
+                "responses: getHeader tells a failure by the length WinHttp gives (VENDORED.md).",
+        )
+    }
 }
